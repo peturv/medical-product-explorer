@@ -74,20 +74,61 @@ async function mergeConceptsBatch(
   }));
 
   // Batch merge concepts
-  await session.run(
-    `MATCH (cs:CodeSystem {name: $codeSystemName})
-     UNWIND $concepts AS conceptData
-     MERGE (concept:Concept {code: conceptData.code, codeSystem: $codeSystemName})
-     SET concept.fromDate = conceptData.fromDate,
-         concept.throughDate = conceptData.throughDate,
-         concept.updatedAt = datetime()
-     MERGE (cs)-[:HAS_CONCEPT]->(concept)
-     RETURN concept.code as code`,
-    {
-      codeSystemName,
-      concepts: conceptData,
+  // For ATC codes, only root-level concepts connect to CodeSystem
+  // For other code systems, all concepts connect to CodeSystem
+  if (codeSystemName === 'lv-atccode') {
+    // Separate root-level and child concepts for ATC
+    const rootConcepts = conceptData.filter(c => getATCParentCode(c.code) === null);
+    const childConcepts = conceptData.filter(c => getATCParentCode(c.code) !== null);
+
+    // Merge all concepts first
+    await session.run(
+      `UNWIND $concepts AS conceptData
+       MERGE (concept:Concept {code: conceptData.code, codeSystem: $codeSystemName})
+       SET concept.fromDate = conceptData.fromDate,
+           concept.throughDate = conceptData.throughDate,
+           concept.updatedAt = datetime()`,
+      {
+        codeSystemName,
+        concepts: conceptData,
+      }
+    );
+
+    // Only connect root-level concepts to CodeSystem
+    if (rootConcepts.length > 0) {
+      await session.run(
+        `MATCH (cs:CodeSystem {name: $codeSystemName})
+         UNWIND $rootConcepts AS conceptData
+         MATCH (concept:Concept {code: conceptData.code, codeSystem: $codeSystemName})
+         MERGE (cs)-[:HAS_CONCEPT]->(concept)`,
+        {
+          codeSystemName,
+          rootConcepts,
+        }
+      );
     }
-  );
+  } else {
+    // For non-ATC codes, all concepts connect to CodeSystem
+    await session.run(
+      `MATCH (cs:CodeSystem {name: $codeSystemName})
+       UNWIND $concepts AS conceptData
+       MERGE (concept:Concept {code: conceptData.code, codeSystem: $codeSystemName})
+       SET concept.fromDate = conceptData.fromDate,
+           concept.throughDate = conceptData.throughDate,
+           concept.updatedAt = datetime()
+       MERGE (cs)-[:HAS_CONCEPT]->(concept)
+       RETURN concept.code as code`,
+      {
+        codeSystemName,
+        concepts: conceptData,
+      }
+    );
+  }
+
+  // Special handling for ATC code hierarchy
+  if (codeSystemName === 'lv-atccode') {
+    await createATCHierarchyBatch(session, codeSystemName, conceptData);
+  }
 
   // Batch merge designations for all concepts
   const designationData: Array<{
@@ -124,6 +165,77 @@ async function mergeConceptsBatch(
       }
     );
   }
+}
+
+/**
+ * Create hierarchical relationships for ATC codes based on code concatenation
+ */
+async function createATCHierarchyBatch(
+  session: any,
+  codeSystemName: string,
+  conceptData: Array<{ code: string }>
+): Promise<void> {
+  // Prepare hierarchy data: code -> parentCode (or null for root)
+  const hierarchyData = conceptData
+    .map(concept => {
+      const parentCode = getATCParentCode(concept.code);
+      return {
+        code: concept.code,
+        parentCode: parentCode,
+      };
+    })
+    .filter(item => item.parentCode !== null); // Only process items with parents
+
+  if (hierarchyData.length > 0) {
+    // Batch create parent-child relationships
+    await session.run(
+      `UNWIND $hierarchy AS item
+       MATCH (parent:Concept {code: item.parentCode, codeSystem: $codeSystemName})
+       MATCH (child:Concept {code: item.code, codeSystem: $codeSystemName})
+       MERGE (parent)-[:HAS_CHILD]->(child)`,
+      {
+        codeSystemName,
+        hierarchy: hierarchyData,
+      }
+    );
+  }
+}
+
+/**
+ * Get the parent ATC code by removing the last segment
+ * Returns null if this is a root level code (single character/digit)
+ */
+function getATCParentCode(code: string): string | null {
+  if (!code || code.length <= 1) {
+    return null; // Root level
+  }
+
+  // ATC codes are hierarchical by concatenation
+  // We need to find where the last segment starts
+  // Patterns: A, A01, A01A, A01AA, A01AB, etc.
+  
+  // Try to find the last segment:
+  // - Last 1-3 digits: \d{1,3}$
+  // - Last 1-2 letters: [A-Z]{1,2}$
+  // - Last letter: [A-Z]$
+  
+  // Remove last segment to get parent
+  // Try digits first (1-3 digits at end)
+  const digitMatch = code.match(/^(.+?)(\d{1,3})$/);
+  if (digitMatch) {
+    const parent = digitMatch[1];
+    return parent.length > 0 ? parent : null;
+  }
+  
+  // Try letters (1-2 letters at end)
+  const letterMatch = code.match(/^(.+?)([A-Z]{1,2})$/);
+  if (letterMatch) {
+    const parent = letterMatch[1];
+    return parent.length > 0 ? parent : null;
+  }
+  
+  // If no match, it's likely a root level code
+  return null;
 }
 
 /**
