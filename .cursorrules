@@ -1,0 +1,20 @@
+# Project Directives
+
+## General Guidelines
+- Follow TypeScript best practices
+- Use Next.js 15+ App Router conventions
+- Maintain clean, readable code
+
+## Communication Rules
+- **If the user asks a question, provide an answer - do not make code changes unless explicitly requested**
+- **If you ask the user a question or give them a choice, await their answer before proceeding with any changes**
+
+## Code Style
+- Use async/await for asynchronous operations
+- Prefer functional components with hooks
+- Use TypeScript strict mode
+
+## Project-Specific
+- This project uses Neo4j for graph database
+- Medical substances and products are the core domain entities
+- Graph visualization is a key feature
