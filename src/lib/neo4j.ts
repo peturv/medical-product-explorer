@@ -8,6 +8,10 @@ export function getDriver(): Driver {
     const user = process.env.NEO4J_USER || 'neo4j';
     const password = process.env.NEO4J_PASSWORD || '';
 
+    if (!password) {
+      console.warn('Warning: NEO4J_PASSWORD is not set. Using empty password.');
+    }
+
     driver = neo4j.driver(uri, neo4j.auth.basic(user, password));
   }
 

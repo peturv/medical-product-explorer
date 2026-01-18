@@ -1,4 +1,14 @@
-// Medical Substance types
+/**
+ * Main type exports for SEnsl schemas
+ */
+
+// Re-export all types from individual schema files
+export * from './envelope';
+export * from './sensl-ssi';
+export * from './sensl-other';
+export * from './sensl-codesystem';
+
+// Legacy types (keeping for backward compatibility with existing code)
 export interface MedicalSubstance {
   id: string;
   name: string;
@@ -7,7 +17,6 @@ export interface MedicalSubstance {
   properties?: Record<string, any>;
 }
 
-// Medical Product types
 export interface MedicalProduct {
   id: string;
   name: string;
