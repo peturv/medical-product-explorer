@@ -3,6 +3,7 @@
  */
 
 import { getSession } from './neo4j';
+import { createCodeSystemIndexes } from './neo4j-indexes';
 import { CodeSystemType, ConceptType, DesignationType } from '@/types/sensl-codesystem';
 
 /**
@@ -16,10 +17,15 @@ import { CodeSystemType, ConceptType, DesignationType } from '@/types/sensl-code
  * @param codeSystem The code system to merge
  * @param batchSize Number of concepts to process in each batch (default: 1000)
  */
-export async function mergeCodeSystem(codeSystem: CodeSystemType, batchSize: number = 1000): Promise<void> {
+export async function mergeCodeSystem(codeSystem: CodeSystemType, batchSize: number = 1000, ensureIndexes: boolean = true): Promise<void> {
   const session = await getSession();
   
   try {
+    // Ensure indexes exist before importing (only on first call)
+    if (ensureIndexes) {
+      await createCodeSystemIndexes();
+    }
+    
     // Merge the root code system node using the name attribute as the identifier
     await session.run(
       `MERGE (cs:CodeSystem {name: $name})
@@ -107,11 +113,11 @@ async function mergeConceptsBatch(
        MERGE (designation:Designation {
          conceptCode: designationData.conceptCode,
          codeSystem: $codeSystemName,
-         value: designationData.value
+         value: designationData.value,
+         language: designationData.language
        })
        SET designation.updatedAt = datetime()
-       MERGE (concept)-[rel:HAS_DESIGNATION {language: designationData.language}]->(designation)
-       SET rel.updatedAt = datetime()`,
+       MERGE (concept)-[:HAS_DESIGNATION]->(designation)`,
       {
         codeSystemName,
         designations: designationData,
@@ -134,11 +140,11 @@ async function mergeDesignation(
      MERGE (designation:Designation {
        conceptCode: $conceptCode,
        codeSystem: $codeSystemName,
-       value: $value
+       value: $value,
+       language: $language
      })
      SET designation.updatedAt = datetime()
-     MERGE (concept)-[rel:HAS_DESIGNATION {language: $language}]->(designation)
-     SET rel.updatedAt = datetime()
+     MERGE (concept)-[:HAS_DESIGNATION]->(designation)
      RETURN designation`,
     {
       codeSystemName,
@@ -177,12 +183,12 @@ export async function getConceptsForCodeSystem(codeSystemName: string): Promise<
   try {
     const result = await session.run(
       `MATCH (cs:CodeSystem {name: $name})-[:HAS_CONCEPT]->(concept:Concept)
-       OPTIONAL MATCH (concept)-[rel:HAS_DESIGNATION]->(designation:Designation)
+       OPTIONAL MATCH (concept)-[:HAS_DESIGNATION]->(designation:Designation)
        RETURN concept.code as code,
               concept.fromDate as fromDate,
               concept.throughDate as throughDate,
               collect(DISTINCT {
-                language: rel.language,
+                language: designation.language,
                 value: designation.value
               }) as designations
        ORDER BY concept.code`,
