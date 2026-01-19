@@ -6,6 +6,7 @@ import { getProductFiles, readProductFromDataSources } from '@/lib/xml-parser-pr
 import { mergeProducts, createProductIndexes } from '@/lib/neo4j-products';
 import { closeDriver } from '@/lib/neo4j';
 import { logger } from '@/lib/logger';
+import { MedProd } from '@/types/npl-product';
 
 async function main() {
   const startTime = Date.now();
@@ -17,20 +18,32 @@ async function main() {
     
     // Get all product files and limit to first 100 for testing
     const allFiles = getProductFiles();
-    const filesToImport = allFiles.slice(0, 1000);
+    const filesToImport = allFiles.slice(0, 10000);
     
     logger.log(`Found ${allFiles.length} product files, importing first ${filesToImport.length}...\n`);
     
     logger.log('Reading product files...');
     const readStartTime = Date.now();
-    const products = filesToImport.map(filename => {
-      try {
-        return readProductFromDataSources(filename);
-      } catch (error) {
-        logger.error(`Error reading ${filename}:`, error);
-        throw error;
-      }
-    });
+    
+    // Process files with concurrency limit of 10
+    const concurrencyLimit = 10;
+    const products: MedProd[] = [];
+    
+    for (let i = 0; i < filesToImport.length; i += concurrencyLimit) {
+      const batch = filesToImport.slice(i, i + concurrencyLimit);
+      const batchPromises = batch.map(async (filename) => {
+        try {
+          return await readProductFromDataSources(filename);
+        } catch (error) {
+          logger.error(`Error reading ${filename}:`, error);
+          throw error;
+        }
+      });
+      
+      const batchResults = await Promise.all(batchPromises);
+      products.push(...batchResults);
+    }
+    
     const readDuration = Date.now() - readStartTime;
     
     logger.log(`Read ${products.length} products`);
