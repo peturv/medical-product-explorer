@@ -72,7 +72,7 @@ export interface ReferenceInformationType {
 // Common (substance common information)
 export interface SubstanceCommon {
   substanceId?: string; // max 12 characters
-  substanceClassificationCv?: CvType;
+//  substanceClassificationCv?: CvType;
   substanceNames: {
     substanceName: NameType[];
   };

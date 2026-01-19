@@ -65,9 +65,7 @@ function parseSubstances(substancesXml: any): Substance[] {
  */
 function parseSubstanceCommon(commonXml: any): SubstanceCommon {
   const substanceId = getTextContent(commonXml['substance-id']) || undefined;
-  const substanceClassificationCv = commonXml['substance-classification-cv']
-    ? parseCvType(commonXml['substance-classification-cv'])
-    : undefined;
+//  const substanceClassificationCv = commonXml['substance-classification-cv'] ? parseCvType(commonXml['substance-classification-cv']) : undefined;
 
   // Parse substance names
   const substanceNames = parseSubstanceNames(commonXml['substance-names']);
@@ -87,7 +85,7 @@ function parseSubstanceCommon(commonXml: any): SubstanceCommon {
 
   return {
     substanceId: substanceId,
-    substanceClassificationCv: substanceClassificationCv,
+//    substanceClassificationCv: substanceClassificationCv,
     substanceNames: {
       substanceName: substanceNames,
     },
