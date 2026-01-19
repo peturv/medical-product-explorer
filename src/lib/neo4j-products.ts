@@ -129,7 +129,11 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
     pharmaceuticalProductId: string;
     ingredientId: string;
     substanceId: string;
-    role: string;
+    ingredientRoleMpaId: string;
+    quantity: string | null;
+    quantityUnitMpaId: string | null;
+    quantityUnitAltMpaId: string | null;
+    relatedToId: string | null;
   }> = [];
 
   for (const product of products) {
@@ -151,8 +155,12 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
                 nplid: product.nplid,
                 pharmaceuticalProductId: pharmProduct['@_id'],
                 ingredientId: ingredient['@_id'],
-                substanceId: substanceId,
-                role: ingredient['ingredient-role-lx']?.['@_v'] || '',
+                substanceId: String(substanceId),
+                ingredientRoleMpaId: String(ingredient['ingredient-role-lx']?.['@_v'] || ''),
+                quantity: ingredient.quantity?.['@_v'] ? String(ingredient.quantity['@_v']) : null,
+                quantityUnitMpaId: ingredient['quantity-unit-lx']?.['@_v'] ? String(ingredient['quantity-unit-lx']['@_v']) : null,
+                quantityUnitAltMpaId: ingredient['quantity-unit-alt-lx']?.['@_v'] ? String(ingredient['quantity-unit-alt-lx']['@_v']) : null,
+                relatedToId: ingredient['@_related-to-id'] ? String(ingredient['@_related-to-id']) : null,
               });
             }
           }
@@ -186,16 +194,53 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
       );
     }
 
-    // Create ingredient relationships to substances
-    await session.run(
-      `UNWIND $ingredients AS ingData
-       MATCH (pp:PharmaceuticalProduct {id: ingData.pharmaceuticalProductId})
-       MATCH (substance:Substance {seNSLid: ingData.substanceId})
-       MERGE (pp)-[r:HAS_INGREDIENT]->(substance)
-       SET r.ingredientId = ingData.ingredientId,
-           r.role = ingData.role`,
-      { ingredients: ingredientData }
-    );
+    // Create ingredient relationships to substances with dynamic relationship types
+    if (ingredientData.length > 0) {
+      for (let i = 0; i < ingredientData.length; i += batchSize) {
+        const batch = ingredientData.slice(i, i + batchSize);
+        
+        await session.run(
+          `UNWIND $ingredients AS ingData
+           MATCH (pp:PharmaceuticalProduct {id: ingData.pharmaceuticalProductId})
+           MATCH (substance:Substance {seNSLid: ingData.substanceId})
+           OPTIONAL MATCH (roleTerm:Term {id: ingData.ingredientRoleMpaId, lexiconName: 'ingredient-role-lx'})
+           OPTIONAL MATCH (quantityUnitTerm:Term {id: ingData.quantityUnitMpaId, lexiconName: 'quantity-unit-lx'})
+           OPTIONAL MATCH (quantityUnitAltTerm:Term {id: ingData.quantityUnitAltMpaId, lexiconName: 'quantity-unit-alt-lx'})
+           WITH pp, substance, ingData, roleTerm, quantityUnitTerm, quantityUnitAltTerm,
+                'HAS_' + ingData.ingredientRoleMpaId + '_INGREDIENT' AS relType
+           CALL apoc.merge.relationship(
+             pp,
+             relType,
+             {},
+             {
+               ingredientId: ingData.ingredientId,
+               quantity: ingData.quantity,
+               role: COALESCE(roleTerm.en_short, ''),
+               quantityUnit: COALESCE(quantityUnitTerm.en_short, ''),
+               quantityUnitAlt: COALESCE(quantityUnitAltTerm.en_short, '')
+             },
+             substance,
+             {}
+           ) YIELD rel
+           RETURN count(rel) as created`,
+          { ingredients: batch }
+        );
+
+        // Create relationships between substances if related-to-id exists
+        const relatedIngredients = batch.filter(ing => ing.relatedToId);
+        if (relatedIngredients.length > 0) {
+          await session.run(
+            `UNWIND $ingredients AS ingData
+             MATCH (pp:PharmaceuticalProduct {id: ingData.pharmaceuticalProductId})-[r1]->(fromSubstance:Substance)
+             WHERE r1.ingredientId = ingData.ingredientId
+             MATCH (pp)-[r2]->(toSubstance:Substance)
+             WHERE r2.ingredientId = ingData.relatedToId
+             MERGE (fromSubstance)-[:RELATES_TO]->(toSubstance)`,
+            { ingredients: relatedIngredients }
+          );
+        }
+      }
+    }
   }
 
   // Create packages

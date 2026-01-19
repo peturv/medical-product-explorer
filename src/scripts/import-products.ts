@@ -8,6 +8,9 @@ import { closeDriver } from '@/lib/neo4j';
 import { logger } from '@/lib/logger';
 import { MedProd } from '@/types/npl-product';
 
+// Process files with concurrency limit of 10
+const concurrencyLimit = 10;
+
 async function main() {
   const startTime = Date.now();
   try {
@@ -25,8 +28,6 @@ async function main() {
     logger.log('Reading product files...');
     const readStartTime = Date.now();
     
-    // Process files with concurrency limit of 5
-    const concurrencyLimit = 5;
     const products: MedProd[] = [];
     
     for (let i = 0; i < filesToImport.length; i += concurrencyLimit) {
