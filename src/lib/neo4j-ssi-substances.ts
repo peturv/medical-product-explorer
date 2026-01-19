@@ -8,10 +8,10 @@ import { Substance } from '@/types/sensl-ssi';
 /**
  * Merge SSI substances into Neo4j
  * Creates or updates:
- * - SSISubstance nodes with substanceId and properties
+ * - Substance nodes with seNSLid and SSI-specific properties (merged with NSL data if exists)
  * - SubstanceName nodes for each name
  * - SubstanceCode nodes for each code
- * - Effective date stored as property on SSISubstance (was a node before)
+ * - Effective date stored as property on Substance
  * - Relationships between them
  * 
  * @param substances Array of SSI substances to merge
@@ -23,13 +23,14 @@ export async function mergeSSISubstances(substances: Substance[], batchSize: num
   try {
     // Process substances in batches
     for (let i = 0; i < substances.length; i += batchSize) {
+      const batchStartTime = Date.now();
       const batch = substances.slice(i, i + batchSize);
       await mergeSSISubstancesBatch(session, batch);
+      const batchDuration = Date.now() - batchStartTime;
       
-      if ((i + batchSize) % 1000 === 0 || i + batchSize >= substances.length) {
-        const processed = Math.min(i + batchSize, substances.length);
-        console.log(`  Processed ${processed}/${substances.length} substances...`);
-      }
+      const processed = Math.min(i + batchSize, substances.length);
+      const batchSeconds = (batchDuration / 1000).toFixed(2);
+      console.log(`  Processed ${processed}/${substances.length} substances... (batch: ${batchSeconds}s)`);
     }
   } finally {
     await session.close();
@@ -43,59 +44,66 @@ async function mergeSSISubstancesBatch(
   session: any,
   substances: Substance[]
 ): Promise<void> {
-  // Helper to get substance identifier
-  const getSubstanceIdentifier = (substance: Substance): string => {
+  // Helper to extract seNSLid from SSI substance
+  const getSeNSLid = (substance: Substance): string | null => {
     const common = substance.common;
-    // Use substanceId if available
-    if (common.substanceId) {
-      return common.substanceId;
-    }
     // Look for SeNSLid code (codeSystemCv with termId "SENSLIDSENSL" or value containing "Swedish National Drug Substance Registry ID")
     if (common.substanceCodes?.substanceCode) {
-      const senslIdCode = common.substanceCodes.substanceCode.find(
-        code => code.codeSystemCv.termId === 'SENSLIDSENSL' ||
-                code.codeSystemCv.value?.includes('Swedish National Drug Substance Registry ID')
-      );
+      const senslIdCode = common.substanceCodes.substanceCode.find(code => code.codeSystemCv.termId === 'SENSLIDSENSL');
       if (senslIdCode) {
         return String(senslIdCode.code);
       }
-      // Fallback to first code
-      if (common.substanceCodes.substanceCode[0]) {
-        return String(common.substanceCodes.substanceCode[0].code);
-      }
     }
-    // Fallback to first name
-    if (common.substanceNames.substanceName?.[0]?.substanceName) {
-      return common.substanceNames.substanceName[0].substanceName;
-    }
-    // Last resort: generate temporary ID
-    return `temp-${Math.random().toString(36).substr(2, 9)}`;
+    return null;
   };
 
-  // Prepare substance data
-  const substanceData = substances.map(substance => {
-    const common = substance.common;
-    const substanceId = getSubstanceIdentifier(substance);
+  // Prepare substance data - only process substances with seNSLid
+  const substanceData = substances
+    .map(substance => {
+      const common = substance.common;
+      const seNSLid = getSeNSLid(substance);
+      
+      if (!seNSLid) {
+        return null; // Skip substances without seNSLid
+      }
 
-    return {
-      substanceId: substanceId,
-      substanceClassificationCv: common.substanceClassificationCv?.value || null,
-      substanceClassificationTermId: common.substanceClassificationCv?.termId || null,
-      names: common.substanceNames.substanceName,
-      codes: common.substanceCodes?.substanceCode || [],
-      effectiveDate: common.versions.version?.[0]?.effectiveDate || null,
-      referenceComment: common.referenceInformation?.comment || null,
-    };
-  });
+      // Collect codes as a list formatted as "term-id#code"
+      const codes: string[] = [];
+      if (common.substanceCodes?.substanceCode) {
+        for (const code of common.substanceCodes.substanceCode) {
+          const termId = code.codeSystemCv.termId;
+          if (termId) {
+            codes.push(`${termId}#${String(code.code)}`);
+          }
+        }
+      }
 
-  // Batch merge substances
+      return {
+        seNSLid: seNSLid,
+        substanceClassificationCv: common.substanceClassificationCv?.value || null,
+        substanceClassificationTermId: common.substanceClassificationCv?.termId || null,
+        names: common.substanceNames.substanceName,
+        codes: codes,
+        effectiveDate: common.versions.version?.[0]?.effectiveDate || null,
+        referenceComment: common.referenceInformation?.comment || null,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  if (substanceData.length === 0) {
+    return;
+  }
+
+  // Batch merge substances - use Substance node (not SSISubstance), merge with existing NSL data
+  // Store codes as a list property on the Substance node
   await session.run(
     `UNWIND $substances AS substanceData
-     MERGE (substance:SSISubstance {substanceId: substanceData.substanceId})
+     MERGE (substance:Substance {seNSLid: substanceData.seNSLid})
      SET substance.substanceClassificationCv = substanceData.substanceClassificationCv,
          substance.substanceClassificationTermId = substanceData.substanceClassificationTermId,
          substance.referenceComment = substanceData.referenceComment,
          substance.effectiveDate = substanceData.effectiveDate,
+         substance.code = substanceData.codes,
          substance.updatedAt = datetime()`,
     {
       substances: substanceData,
@@ -104,40 +112,66 @@ async function mergeSSISubstancesBatch(
 
   // Batch merge substance names
   const nameData: Array<{
-    substanceId: string;
+    seNSLid: string;
     name: string;
-    nameTypeCv: string;
     nameTypeTermId: string | null;
+    nameType: string | null;
     languageCv: string;
+    officialNameType: string | null;
+    officialNameStatus: string | null;
   }> = [];
 
   for (const substance of substances) {
-    const common = substance.common;
-    const substanceId = getSubstanceIdentifier(substance);
+    const seNSLid = getSeNSLid(substance);
+    if (!seNSLid) continue;
 
+    const common = substance.common;
     for (const name of common.substanceNames.substanceName) {
+      // Extract official name type and status from the first official-name (if present)
+      let officialNameType: string | null = null;
+      let officialNameStatus: string | null = null;
+      
+      if (name.officialNames?.officialName && name.officialNames.officialName.length > 0) {
+        const officialName = name.officialNames.officialName[0];
+        if (officialName.officialNameTypeCv?.termId) {
+          officialNameType = `lv-sourceiso#${officialName.officialNameTypeCv.termId}`;
+        }
+        if (officialName.officialNameStatusCv?.termId) {
+          officialNameStatus = `lv-codestatusiso#${officialName.officialNameStatusCv.termId}`;
+        }
+      }
+      
       nameData.push({
-        substanceId: substanceId,
+        seNSLid: seNSLid,
         name: name.substanceName,
-        nameTypeCv: name.substanceNameTypeCv.value,
         nameTypeTermId: name.substanceNameTypeCv.termId || null,
+        nameType: name.substanceNameTypeCv.termId
+          ? `lv-substnametypeiso#${name.substanceNameTypeCv.termId}`
+          : null,
         languageCv: name.languageCv,
+        officialNameType: officialNameType,
+        officialNameStatus: officialNameStatus,
       });
     }
   }
 
   if (nameData.length > 0) {
+    // Optimize: Single query that creates nodes and relationships efficiently
+    // The index on Substance.seNSLid and SubstanceName composite index should be used
     await session.run(
       `UNWIND $names AS nameData
-       MATCH (substance:SSISubstance {substanceId: nameData.substanceId})
        MERGE (name:SubstanceName {
-         substanceId: nameData.substanceId,
-         name: nameData.name,
-         nameTypeCv: nameData.nameTypeCv,
+         seNSLid: nameData.seNSLid,
+         nameTypeTermId: nameData.nameTypeTermId,
          languageCv: nameData.languageCv
        })
-       SET name.nameTypeTermId = nameData.nameTypeTermId,
+       SET name.type = nameData.officialNameType,
+           name.status = nameData.officialNameStatus,
+           name.nameType = nameData.nameType,
+           name.name = nameData.name,
            name.updatedAt = datetime()
+       WITH name, nameData.seNSLid AS seNSLid
+       MATCH (substance:Substance {seNSLid: seNSLid})
        MERGE (substance)-[:HAS_NAME]->(name)`,
       {
         names: nameData,
@@ -145,87 +179,36 @@ async function mergeSSISubstancesBatch(
     );
   }
 
-  // Batch merge substance codes
-  const codeData: Array<{
-    substanceId: string;
-    code: string;
-    codeSystemCv: string;
-    codeSystemTermId: string | null;
-    codeSystemStatusCv: string;
-    codeSystemStatusTermId: string | null;
-  }> = [];
-
-  for (const substance of substances) {
-    const common = substance.common;
-    const substanceId = getSubstanceIdentifier(substance);
-
-    if (common.substanceCodes?.substanceCode) {
-      for (const code of common.substanceCodes.substanceCode) {
-        codeData.push({
-          substanceId: substanceId,
-          code: String(code.code),
-          codeSystemCv: code.codeSystemCv.value,
-          codeSystemTermId: code.codeSystemCv.termId || null,
-          codeSystemStatusCv: code.codeSystemStatusCv.value,
-          codeSystemStatusTermId: code.codeSystemStatusCv.termId || null,
-        });
-      }
-    }
-  }
-
-  if (codeData.length > 0) {
-    await session.run(
-      `UNWIND $codes AS codeData
-       MATCH (substance:SSISubstance {substanceId: codeData.substanceId})
-       MERGE (code:SubstanceCode {
-         substanceId: codeData.substanceId,
-         code: codeData.code,
-         codeSystemCv: codeData.codeSystemCv
-       })
-       SET code.codeSystemTermId = codeData.codeSystemTermId,
-           code.codeSystemStatusCv = codeData.codeSystemStatusCv,
-           code.codeSystemStatusTermId = codeData.codeSystemStatusTermId,
-           code.updatedAt = datetime()
-       MERGE (substance)-[:HAS_CODE]->(code)`,
-      {
-        codes: codeData,
-      }
-    );
-  }
-
+  // Codes are now stored as a list property on the Substance node, so no separate code processing needed
 }
 
 /**
- * Create indexes for SSI substance nodes
+ * Create indexes for substance nodes (shared between NSL and SSI)
  */
-export async function createSSISubstanceIndexes(): Promise<void> {
+export async function createSubstanceIndexes(): Promise<void> {
   const session = await getSession();
   
   try {
-    console.log('Creating SSI substance indexes...');
+    console.log('Creating substance indexes...');
     
-    // Index for SSISubstance nodes (by substanceId)
+    // Index for Substance nodes (by seNSLid)
     await session.run(
-      `CREATE INDEX ssi_substance_id IF NOT EXISTS
-       FOR (s:SSISubstance)
-       ON (s.substanceId)`
+      `CREATE INDEX substance_id IF NOT EXISTS
+       FOR (s:Substance)
+       ON (s.seNSLid)`
     );
     
     // Composite index for SubstanceName nodes
+    // Must match the MERGE criteria: seNSLid, nameTypeTermId, languageCv (name is NOT in MERGE)
     await session.run(
       `CREATE INDEX substance_name_composite IF NOT EXISTS
        FOR (sn:SubstanceName)
-       ON (sn.substanceId, sn.name, sn.nameTypeCv, sn.languageCv)`
+       ON (sn.seNSLid, sn.nameTypeTermId, sn.languageCv)`
     );
     
-    // Composite index for SubstanceCode nodes
-    await session.run(
-      `CREATE INDEX substance_code_composite IF NOT EXISTS
-       FOR (sc:SubstanceCode)
-       ON (sc.substanceId, sc.code, sc.codeSystemCv)`
-    );
+    // Note: SubstanceCode nodes are no longer created - codes are stored as a list property on Substance
     
-    console.log('SSI substance indexes created successfully');
+    console.log('Substance indexes created successfully');
   } finally {
     await session.close();
   }
@@ -233,13 +216,15 @@ export async function createSSISubstanceIndexes(): Promise<void> {
 
 /**
  * Delete all SSI substance data imported from SEnsl_ssi.xml
- * This includes SSISubstance nodes, SubstanceName, SubstanceCode nodes, and their relationships
+ * This includes SubstanceName, SubstanceCode nodes, and their relationships
+ * Note: Substance nodes are shared with NSL, so we only delete SSI-specific nodes
  */
 export async function deleteSSISubstances(): Promise<void> {
   const session = await getSession();
   
   try {
     console.log('Deleting SSI substance data...');
+    
     // Cleanup legacy SubstanceVersion nodes (no longer created, but may exist from earlier imports)
     const versionResult = await session.run(
       `MATCH (sv:SubstanceVersion)
@@ -251,14 +236,17 @@ export async function deleteSSISubstances(): Promise<void> {
       console.log(`  Deleted ${deletedVersions} legacy SubstanceVersion nodes`);
     }
 
-    // Delete SubstanceCode nodes and their relationships
+    // Note: SubstanceCode nodes are no longer created - codes are stored as a list property on Substance
+    // Cleanup any legacy SubstanceCode nodes that may exist from earlier imports
     const codeResult = await session.run(
       `MATCH (sc:SubstanceCode)
        DETACH DELETE sc
        RETURN count(sc) as deletedCodes`
     );
     const deletedCodes = codeResult.records[0]?.get('deletedCodes') || 0;
-    console.log(`  Deleted ${deletedCodes} SubstanceCode nodes`);
+    if (deletedCodes > 0) {
+      console.log(`  Deleted ${deletedCodes} legacy SubstanceCode nodes`);
+    }
     
     // Delete SubstanceName nodes and their relationships
     const nameResult = await session.run(
@@ -268,15 +256,6 @@ export async function deleteSSISubstances(): Promise<void> {
     );
     const deletedNames = nameResult.records[0]?.get('deletedNames') || 0;
     console.log(`  Deleted ${deletedNames} SubstanceName nodes`);
-    
-    // Delete SSISubstance nodes and their relationships
-    const substanceResult = await session.run(
-      `MATCH (s:SSISubstance)
-       DETACH DELETE s
-       RETURN count(s) as deletedSubstances`
-    );
-    const deletedSubstances = substanceResult.records[0]?.get('deletedSubstances') || 0;
-    console.log(`  Deleted ${deletedSubstances} SSISubstance nodes`);
     
     console.log('Successfully deleted all SSI substance data');
   } finally {

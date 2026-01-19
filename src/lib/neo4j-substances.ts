@@ -8,7 +8,7 @@ import { NSLSubstanceType, RecommendedNameType, SubstanceSubstanceRelationType }
 /**
  * Merge NSL substances into Neo4j
  * Creates or updates:
- * - Substance nodes with seNSLid and properties
+ * - Substance nodes with seNSLid and NSL-specific properties
  * - RecommendedName nodes for each recommended name
  * - Relationships between them
  * 
@@ -51,10 +51,10 @@ async function mergeNSLSubstancesBatch(
     substanceRelations: substance.substanceSubstanceRelation || [],
   }));
 
-  // Batch merge substances
+  // Batch merge substances - use Substance node (not NSLSubstance)
   await session.run(
     `UNWIND $substances AS substanceData
-     MERGE (substance:NSLSubstance {seNSLid: substanceData.seNSLid})
+     MERGE (substance:Substance {seNSLid: substanceData.seNSLid})
      SET substance.narcoticClassCode = substanceData.narcoticClassCode,
          substance.narcoticClassCodeSystem = substanceData.narcoticClassCodeSystem,
          substance.biologicalSubstance = substanceData.biologicalSubstance,
@@ -86,7 +86,7 @@ async function mergeNSLSubstancesBatch(
   if (recommendedNameData.length > 0) {
     await session.run(
       `UNWIND $recommendedNames AS nameData
-       MATCH (substance:NSLSubstance {seNSLid: nameData.seNSLid})
+       MATCH (substance:Substance {seNSLid: nameData.seNSLid})
        MERGE (name:RecommendedName {
          seNSLid: nameData.seNSLid,
          name: nameData.name,
@@ -105,18 +105,18 @@ async function mergeNSLSubstancesBatch(
 }
 
 /**
- * Create indexes for NSL substance nodes
+ * Create indexes for substance nodes (shared between NSL and SSI)
  */
-export async function createNSLSubstanceIndexes(): Promise<void> {
+export async function createSubstanceIndexes(): Promise<void> {
   const session = await getSession();
   
   try {
-    console.log('Creating NSL substance indexes...');
+    console.log('Creating substance indexes...');
     
-    // Index for NSLSubstance nodes (by seNSLid)
+    // Index for Substance nodes (by seNSLid)
     await session.run(
-      `CREATE INDEX nsl_substance_id IF NOT EXISTS
-       FOR (s:NSLSubstance)
+      `CREATE INDEX substance_id IF NOT EXISTS
+       FOR (s:Substance)
        ON (s.seNSLid)`
     );
     
@@ -127,43 +127,78 @@ export async function createNSLSubstanceIndexes(): Promise<void> {
        ON (rn.seNSLid, rn.name, rn.code, rn.codeSystem)`
     );
     
-    console.log('NSL substance indexes created successfully');
+    console.log('Substance indexes created successfully');
   } finally {
     await session.close();
   }
 }
 
 /**
- * Delete all NSL substance data imported from SEnsl_other.xml
- * This includes NSLSubstance nodes, RecommendedName nodes, and their relationships
+ * Delete all substance data (from both NSL and SSI sources)
+ * This includes:
+ * - Substance nodes (unified from both sources)
+ * - RecommendedName nodes (from NSL)
+ * - SubstanceName nodes (from SSI)
+ * - SubstanceCode nodes (from SSI)
+ * - Legacy SubstanceVersion nodes (if any)
  */
-export async function deleteNSLSubstances(): Promise<void> {
+export async function deleteAllSubstances(): Promise<void> {
   const session = await getSession();
   
   try {
-    console.log('Deleting NSL substance data...');
+    console.log('Deleting all substance data...');
     
-    // Delete RecommendedName nodes and their relationships
+    // Cleanup legacy SubstanceVersion nodes (no longer created, but may exist from earlier imports)
+    const versionResult = await session.run(
+      `MATCH (sv:SubstanceVersion)
+       DETACH DELETE sv
+       RETURN count(sv) as deletedVersions`
+    );
+    const deletedVersions = versionResult.records[0]?.get('deletedVersions') || 0;
+    if (deletedVersions > 0) {
+      console.log(`  Deleted ${deletedVersions} legacy SubstanceVersion nodes`);
+    }
+    
+    // Note: SubstanceCode nodes are no longer created - codes are stored as a list property on Substance
+    // Cleanup any legacy SubstanceCode nodes that may exist from earlier imports
+    const codeResult = await session.run(
+      `MATCH (sc:SubstanceCode)
+       DETACH DELETE sc
+       RETURN count(sc) as deletedCodes`
+    );
+    const deletedCodes = codeResult.records[0]?.get('deletedCodes') || 0;
+    if (deletedCodes > 0) {
+      console.log(`  Deleted ${deletedCodes} legacy SubstanceCode nodes`);
+    }
+    
+    // Delete SubstanceName nodes and their relationships (from SSI)
+    const nameResult = await session.run(
+      `MATCH (sn:SubstanceName)
+       DETACH DELETE sn
+       RETURN count(sn) as deletedNames`
+    );
+    const deletedNames = nameResult.records[0]?.get('deletedNames') || 0;
+    console.log(`  Deleted ${deletedNames} SubstanceName nodes`);
+    
+    // Delete RecommendedName nodes and their relationships (from NSL)
     const recommendedNameResult = await session.run(
       `MATCH (rn:RecommendedName)
        DETACH DELETE rn
-       RETURN count(rn) as deletedNames`
+       RETURN count(rn) as deletedRecommendedNames`
     );
+    const deletedRecommendedNames = recommendedNameResult.records[0]?.get('deletedRecommendedNames') || 0;
+    console.log(`  Deleted ${deletedRecommendedNames} RecommendedName nodes`);
     
-    const deletedNames = recommendedNameResult.records[0]?.get('deletedNames') || 0;
-    console.log(`  Deleted ${deletedNames} RecommendedName nodes`);
-    
-    // Delete NSLSubstance nodes and their relationships
+    // Delete Substance nodes and their relationships (unified from both sources)
     const substanceResult = await session.run(
-      `MATCH (s:NSLSubstance)
+      `MATCH (s:Substance)
        DETACH DELETE s
        RETURN count(s) as deletedSubstances`
     );
-    
     const deletedSubstances = substanceResult.records[0]?.get('deletedSubstances') || 0;
-    console.log(`  Deleted ${deletedSubstances} NSLSubstance nodes`);
+    console.log(`  Deleted ${deletedSubstances} Substance nodes`);
     
-    console.log('Successfully deleted all NSL substance data');
+    console.log('Successfully deleted all substance data');
   } finally {
     await session.close();
   }
