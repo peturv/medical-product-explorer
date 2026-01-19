@@ -6,6 +6,7 @@ import { getSession } from './neo4j';
 import { createCodeSystemIndexes } from './neo4j-indexes';
 import { CodeSystemType, ConceptType, DesignationType } from '@/types/sensl-codesystem';
 import { getBatchSize } from './batch-config';
+import { logger } from './logger';
 
 /**
  * Merge a code system into Neo4j
@@ -51,7 +52,7 @@ export async function mergeCodeSystem(codeSystem: CodeSystemType, ensureIndexes:
       const totalDuration = Date.now() - mergeStartTime;
       
       if ((i + batchSize) % batchSize === 0 || i + batchSize >= concepts.length) {
-        console.log(`  Processed ${Math.min(i + batchSize, concepts.length)}/${concepts.length} concepts... (${batchDuration}ms / ${totalDuration}ms)`);
+        logger.log(`  Processed ${Math.min(i + batchSize, concepts.length)}/${concepts.length} concepts... (${batchDuration}ms / ${totalDuration}ms)`);
       }
     }
   } finally {
@@ -314,6 +315,34 @@ export async function getConceptsForCodeSystem(codeSystemName: string): Promise<
       throughDate: record.get('throughDate'),
       designations: record.get('designations').filter((d: any) => d.language !== null),
     }));
+  } finally {
+    await session.close();
+  }
+}
+
+/**
+ * Delete all code system data
+ * This includes:
+ * - CodeSystem nodes
+ * - Concept nodes
+ * - Designation nodes
+ * - All relationships between them
+ */
+export async function deleteAllCodeSystems(): Promise<void> {
+  const session = await getSession();
+  try {
+    logger.log('Deleting all code systems...');
+    
+    // Delete Designation nodes and their relationships
+    await session.run('MATCH (d:Designation) DETACH DELETE d');
+    
+    // Delete Concept nodes and their relationships
+    await session.run('MATCH (c:Concept) DETACH DELETE c');
+    
+    // Delete CodeSystem nodes and their relationships
+    await session.run('MATCH (cs:CodeSystem) DETACH DELETE cs');
+    
+    logger.log('All code systems deleted successfully');
   } finally {
     await session.close();
   }

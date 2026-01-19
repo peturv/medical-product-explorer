@@ -19,9 +19,9 @@ export async function createInterchangeIndexes(): Promise<void> {
   try {
     logger.log('Creating indexes for interchange groups...');
     
-    await session.run('CREATE INDEX interchange_substance_group_id IF NOT EXISTS FOR (isg:InterchangeSubstanceGroup) ON (isg.groupId)');
-    await session.run('CREATE INDEX interchange_pharmform_group_id IF NOT EXISTS FOR (ipg:InterchangePharmformGroup) ON (ipg.groupId)');
-    await session.run('CREATE INDEX interchange_strength_group_id IF NOT EXISTS FOR (isg:InterchangeStrengthGroup) ON (isg.groupId)');
+    await session.run('CREATE INDEX interchange_substance_group_id IF NOT EXISTS FOR (isg:InterchangeSubstanceGroup) ON (isg.id)');
+    await session.run('CREATE INDEX interchange_pharmform_group_id IF NOT EXISTS FOR (ipg:InterchangePharmformGroup) ON (ipg.id)');
+    await session.run('CREATE INDEX interchange_strength_group_id IF NOT EXISTS FOR (isg:InterchangeStrengthGroup) ON (isg.id)');
     
     logger.log('Interchange group indexes created successfully');
   } finally {
@@ -44,13 +44,13 @@ export async function mergeInterchangeSubstanceGroups(data: InterchangeSubstance
     for (let i = 0; i < groups.length; i += batchSize) {
       const batch = groups.slice(i, i + batchSize);
       const groupData = batch.map(group => ({
-        groupId: group['@_id'],
+        id: group['@_id'],
         name: group['interchange-substance-group-name'],
       }));
       
       await session.run(
         `UNWIND $groups AS groupData
-         MERGE (group:InterchangeSubstanceGroup {groupId: groupData.groupId})
+         MERGE (group:InterchangeSubstanceGroup {id: groupData.id})
          SET group.name = groupData.name,
              group.updatedAt = datetime()`,
         { groups: groupData }
@@ -80,14 +80,14 @@ export async function mergeInterchangePharmformGroups(data: InterchangePharmform
     for (let i = 0; i < groups.length; i += batchSize) {
       const batch = groups.slice(i, i + batchSize);
       const groupData = batch.map(group => ({
-        groupId: group['@_id'],
+        id: group['@_id'],
         name: group['interchange-pharmform-group-name'],
         substanceGroupId: group['interchange-substance-group'],
       }));
       
       await session.run(
         `UNWIND $groups AS groupData
-         MERGE (group:InterchangePharmformGroup {groupId: groupData.groupId})
+         MERGE (group:InterchangePharmformGroup {id: groupData.id})
          SET group.name = groupData.name,
              group.updatedAt = datetime()`,
         { groups: groupData }
@@ -109,8 +109,8 @@ export async function mergeInterchangePharmformGroups(data: InterchangePharmform
         
         await session.run(
           `UNWIND $relationships AS relData
-           MATCH (pharmform:InterchangePharmformGroup {groupId: relData.pharmformGroupId})
-           MATCH (substance:InterchangeSubstanceGroup {groupId: relData.substanceGroupId})
+           MATCH (pharmform:InterchangePharmformGroup {id: relData.pharmformGroupId})
+           MATCH (substance:InterchangeSubstanceGroup {id: relData.substanceGroupId})
            MERGE (pharmform)-[:HAS_SUBSTANCE_GROUP]->(substance)`,
           { relationships: batch }
         );
@@ -139,14 +139,14 @@ export async function mergeInterchangeStrengthGroups(data: InterchangeStrengthGr
     for (let i = 0; i < groups.length; i += batchSize) {
       const batch = groups.slice(i, i + batchSize);
       const groupData = batch.map(group => ({
-        groupId: group['@_id'],
+        id: group['@_id'],
         name: group['interchange-strength-group-name'],
         pharmformGroupId: group['interchange-pharmform-group'],
       }));
       
       await session.run(
         `UNWIND $groups AS groupData
-         MERGE (group:InterchangeStrengthGroup {groupId: groupData.groupId})
+         MERGE (group:InterchangeStrengthGroup {id: groupData.id})
          SET group.name = groupData.name,
              group.updatedAt = datetime()`,
         { groups: groupData }
@@ -168,8 +168,8 @@ export async function mergeInterchangeStrengthGroups(data: InterchangeStrengthGr
         
         await session.run(
           `UNWIND $relationships AS relData
-           MATCH (strength:InterchangeStrengthGroup {groupId: relData.strengthGroupId})
-           MATCH (pharmform:InterchangePharmformGroup {groupId: relData.pharmformGroupId})
+           MATCH (strength:InterchangeStrengthGroup {id: relData.strengthGroupId})
+           MATCH (pharmform:InterchangePharmformGroup {id: relData.pharmformGroupId})
            MERGE (strength)-[:HAS_PHARMFORM_GROUP]->(pharmform)`,
           { relationships: batch }
         );

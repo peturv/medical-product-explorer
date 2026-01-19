@@ -8,17 +8,19 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "import:all-codesystems": "tsx src/scripts/import-all-codesystems.ts",
+    "import:codesystems": "tsx src/scripts/import-all-codesystems.ts",
     "import:substances": "tsx src/scripts/import-substances.ts",
     "import:products": "tsx src/scripts/import-products.ts",
     "import:lexicons": "tsx src/scripts/import-lexicons.ts",
+    "import:all": "yarn import:codesystems && yarn import:substances && yarn import:lexicons && yarn import:products",
     "reimport:substances": "yarn clear:substances && yarn import:substances",
     "reimport:products": "yarn clear:products && yarn import:products",
     "reimport:lexicons": "yarn clear:lexicons && yarn import:lexicons",
-    "clear:database": "tsx src/scripts/clear-database.ts",
+    "clear:codesystems": "tsx src/scripts/clear-codesystems.ts",
     "clear:substances": "tsx src/scripts/clear-substances.ts",
     "clear:products": "tsx src/scripts/clear-products.ts",
-    "clear:lexicons": "tsx src/scripts/clear-lexicons.ts"
+    "clear:lexicons": "tsx src/scripts/clear-lexicons.ts",
+    "clear:all": "yarn clear:products && yarn clear:lexicons && yarn clear:substances && yarn clear:codesystems"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
