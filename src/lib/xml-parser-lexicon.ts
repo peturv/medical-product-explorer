@@ -37,7 +37,7 @@ function isCommonLexicon(parsed: any): boolean {
 /**
  * Detect the root element type of a parsed XML
  */
-export function detectRootElement(parsed: any): 'commonLexicon' | 'interchange-substance-groups' | 'interchange-pharmform-groups' | 'interchange-strength-groups' | 'unknown' {
+export function detectRootElement(parsed: any): 'commonLexicon' | 'interchange-substance-groups' | 'interchange-pharmform-groups' | 'interchange-strength-groups' | 'organizations' | 'unknown' {
   if (isCommonLexicon(parsed)) {
     return 'commonLexicon';
   }
@@ -52,6 +52,10 @@ export function detectRootElement(parsed: any): 'commonLexicon' | 'interchange-s
   
   if (parsed['interchange-strength-groups'] !== undefined || parsed['interchange-strength-group'] !== undefined) {
     return 'interchange-strength-groups';
+  }
+  
+  if (parsed.organizations !== undefined || parsed.organization !== undefined) {
+    return 'organizations';
   }
   
   return 'unknown';

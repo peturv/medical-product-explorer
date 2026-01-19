@@ -11,6 +11,8 @@ import {
   mergeInterchangeStrengthGroups,
   createInterchangeIndexes,
 } from '@/lib/neo4j-interchange';
+import { parseOrganizationsFromFile } from '@/lib/xml-parser-organization';
+import { mergeOrganizations, createOrganizationIndexes } from '@/lib/neo4j-organization';
 import { closeDriver } from '@/lib/neo4j';
 import { logger } from '@/lib/logger';
 import { CommonLexicon } from '@/types/npl-lexicon';
@@ -35,6 +37,7 @@ async function main() {
     const interchangeSubstanceGroups: any[] = [];
     const interchangePharmformGroups: any[] = [];
     const interchangeStrengthGroups: any[] = [];
+    const organizations: any[] = [];
     const skippedFiles: string[] = [];
     
     for (const filename of files) {
@@ -65,6 +68,10 @@ async function main() {
               interchangeStrengthGroups.push(strengthData);
             }
             break;
+          case 'organizations':
+            const orgData = parseOrganizationsFromFile(filePath);
+            organizations.push(orgData);
+            break;
           default:
             skippedFiles.push(filename);
             break;
@@ -86,6 +93,7 @@ async function main() {
     logger.log(`Read ${interchangeSubstanceGroups.length} interchange substance group file(s)`);
     logger.log(`Read ${interchangePharmformGroups.length} interchange pharmform group file(s)`);
     logger.log(`Read ${interchangeStrengthGroups.length} interchange strength group file(s)`);
+    logger.log(`Read ${organizations.length} organization file(s)`);
     logger.log(`Reading took: ${readDuration}ms\n`);
 
     // Import lexicons first
@@ -132,6 +140,22 @@ async function main() {
         logger.log(`Importing ${strengthCount} strength groups...`);
         await mergeInterchangeStrengthGroups(strengthData);
         logger.log(`Successfully imported ${strengthCount} strength groups\n`);
+      }
+    }
+    
+    // Import organizations
+    if (organizations.length > 0) {
+      logger.log('=== Importing organizations ===');
+      await createOrganizationIndexes();
+      logger.log('');
+      
+      for (const orgData of organizations) {
+        const orgCount = Array.isArray(orgData.organization)
+          ? orgData.organization.length
+          : 1;
+        logger.log(`Importing ${orgCount} organizations...`);
+        await mergeOrganizations(orgData);
+        logger.log(`Successfully imported ${orgCount} organizations\n`);
       }
     }
     
