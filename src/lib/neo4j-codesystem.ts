@@ -5,6 +5,7 @@
 import { getSession } from './neo4j';
 import { createCodeSystemIndexes } from './neo4j-indexes';
 import { CodeSystemType, ConceptType, DesignationType } from '@/types/sensl-codesystem';
+import { getBatchSize } from './batch-config';
 
 /**
  * Merge a code system into Neo4j
@@ -15,9 +16,10 @@ import { CodeSystemType, ConceptType, DesignationType } from '@/types/sensl-code
  * - Relationships between them
  * 
  * @param codeSystem The code system to merge
- * @param batchSize Number of concepts to process in each batch (default: 1000)
+ * @param ensureIndexes Whether to ensure indexes exist before importing (default: true)
  */
-export async function mergeCodeSystem(codeSystem: CodeSystemType, batchSize: number = 1000, ensureIndexes: boolean = true): Promise<void> {
+export async function mergeCodeSystem(codeSystem: CodeSystemType, ensureIndexes: boolean = true): Promise<void> {
+  const batchSize = getBatchSize();
   const session = await getSession();
   
   try {
@@ -48,7 +50,7 @@ export async function mergeCodeSystem(codeSystem: CodeSystemType, batchSize: num
       const batchDuration = Date.now() - batchStartTime;
       const totalDuration = Date.now() - mergeStartTime;
       
-      if ((i + batchSize) % 1000 === 0 || i + batchSize >= concepts.length) {
+      if ((i + batchSize) % batchSize === 0 || i + batchSize >= concepts.length) {
         console.log(`  Processed ${Math.min(i + batchSize, concepts.length)}/${concepts.length} concepts... (${batchDuration}ms / ${totalDuration}ms)`);
       }
     }

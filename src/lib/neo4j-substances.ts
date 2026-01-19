@@ -5,6 +5,7 @@
 import { getSession } from './neo4j';
 import { NSLSubstanceType, RecommendedNameType, SubstanceSubstanceRelationType } from '@/types/sensl-other';
 import { logger } from './logger';
+import { getBatchSize } from './batch-config';
 
 /**
  * Merge NSL substances into Neo4j
@@ -14,9 +15,9 @@ import { logger } from './logger';
  * - Relationships between them
  * 
  * @param substances Array of NSL substances to merge
- * @param batchSize Number of substances to process in each batch (default: 1000)
  */
-export async function mergeNSLSubstances(substances: NSLSubstanceType[], batchSize: number = 1000): Promise<void> {
+export async function mergeNSLSubstances(substances: NSLSubstanceType[]): Promise<void> {
+  const batchSize = getBatchSize();
   const session = await getSession();
   
   try {
@@ -33,7 +34,7 @@ export async function mergeNSLSubstances(substances: NSLSubstanceType[], batchSi
       const batchRelationData = await mergeNSLSubstancesBatch(session, batch);
       allRelationData.push(...batchRelationData);
       
-      if ((i + batchSize) % 1000 === 0 || i + batchSize >= substances.length) {
+      if ((i + batchSize) % batchSize === 0 || i + batchSize >= substances.length) {
         const processed = Math.min(i + batchSize, substances.length);
         logger.log(`  Processed ${processed}/${substances.length} substances...`);
       }

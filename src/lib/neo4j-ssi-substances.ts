@@ -5,6 +5,7 @@
 import { getSession } from './neo4j';
 import { Substance } from '@/types/sensl-ssi';
 import { logger } from './logger';
+import { getBatchSize } from './batch-config';
 
 interface RawSubstanceName {
   seNSLid: string;
@@ -49,9 +50,9 @@ const getSeNSLid = (substance: Substance): string | null => {
  * - Relationships between them
  * 
  * @param substances Array of SSI substances to merge
- * @param batchSize Number of substances to process in each batch (default: 1000)
  */
-export async function mergeSSISubstances(substances: Substance[], batchSize: number = 1000): Promise<void> {
+export async function mergeSSISubstances(substances: Substance[]): Promise<void> {
+  const batchSize = getBatchSize();
   const session = await getSession();
   
   try {

@@ -14,6 +14,41 @@ A Next.js application for importing and visualizing medical substances and produ
 - Node.js 18+ and npm/yarn
 - Neo4j database (local or remote)
 
+## Environment Variables
+
+The following environment variables can be configured in `.env.local`:
+
+### Neo4j Database Configuration
+
+- **`NEO4J_URI`** (default: `bolt://localhost:7687`)
+  - The connection URI for your Neo4j database
+  - Examples: `bolt://localhost:7687`, `neo4j+s://your-instance.neo4j.io`
+
+- **`NEO4J_USER`** (default: `neo4j`)
+  - Username for Neo4j authentication
+
+- **`NEO4J_PASSWORD`** (required)
+  - Password for Neo4j authentication
+  - ⚠️ **Warning**: If not set, an empty password will be used (not recommended)
+
+### Batch Configuration
+
+- **`NEO4J_BATCH_SIZE`** (default: `1000`)
+  - Number of items to process in each batch during imports
+  - Used for all batch operations (substances, code systems, etc.)
+  - Adjust based on your database performance and memory constraints
+
+### Logging Configuration
+
+- **`NODE_ENV`** (optional)
+  - Set to `production` to disable development logging
+  - When `NODE_ENV=production`, only errors are logged
+  - Default behavior: logging enabled (development mode)
+
+- **`LOG_LEVEL`** (optional)
+  - Override logging behavior regardless of `NODE_ENV`
+  - If set, logging will be enabled even in production
+
 ## Setup
 
 1. Install dependencies:
@@ -21,14 +56,9 @@ A Next.js application for importing and visualizing medical substances and produ
 npm install
 ```
 
-2. Configure Neo4j connection:
-   - Copy `.env.example` to `.env`
-   - Update the Neo4j connection details:
-     ```
-     NEO4J_URI=bolt://localhost:7687
-     NEO4J_USER=neo4j
-     NEO4J_PASSWORD=your-password-here
-     ```
+2. Configure environment variables:
+   - Copy `.env-example` to `.env.local`
+   - Update the configuration values (see [Environment Variables](#environment-variables) below)
 
 3. Start the development server:
 ```bash

@@ -28,7 +28,7 @@ export async function importCodeSystemFile(filename: string, startTime: number =
   const codeSystem = readCodeSystemFromDataSources(filename);
   console.log(`  Found code system: ${codeSystem.name}`);
   console.log(`  Number of concepts: ${codeSystem.concepts.concept.length}`);
-  await mergeCodeSystem(codeSystem, 1000, ensureIndexes);
+  await mergeCodeSystem(codeSystem, ensureIndexes);
   const fileEndTime = Date.now();
   const fileDuration = fileEndTime - fileStartTime;
   const totalDuration = fileEndTime - startTime;
