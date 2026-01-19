@@ -12,6 +12,7 @@ const parser = new XMLParser({
   attributeNamePrefix: '@_',
   textNodeName: '#text',
   parseAttributeValue: true,
+  parseTagValue: false, // Don't parse tag text values as numbers/booleans to preserve strings like "001"
   trimValues: true,
   removeNSPrefix: true,
 });

@@ -79,14 +79,30 @@ async function mergeLexicon(session: any, lexicon: CommonLexicon): Promise<void>
 async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonTerm[]): Promise<void> {
   const termData = terms.map(term => {
     // Extract mpaId text content and attributes
-    // mpaId can be a string (just text) or an object with #text and attributes
+    // mpaId can be a string, number (when parser converts "001" to 1), or an object with #text and attributes
+    // The mpaId text content is the unique identifier for the term
     let mpaIdText = '';
     const mpaIdAttrs: any = {};
 
     if (typeof term.mpaId === 'string') {
-      mpaIdText = term.mpaId;
+      mpaIdText = term.mpaId.trim();
+    } else if (typeof term.mpaId === 'number') {
+      // Parser may convert "001" to number 1, preserve leading zeros by reading from XML
+      // For now, convert to string - we'll need to preserve original format
+      mpaIdText = String(term.mpaId);
     } else if (term.mpaId && typeof term.mpaId === 'object') {
-      mpaIdText = term.mpaId['#text'] || '';
+      // Object can have #text property or the value might be stored directly
+      if (term.mpaId['#text'] !== undefined) {
+        mpaIdText = String(term.mpaId['#text']).trim();
+      } else {
+        // If no #text, try to get the value directly (might be stored as a property)
+        const keys = Object.keys(term.mpaId).filter(k => !k.startsWith('@_'));
+        if (keys.length > 0) {
+          mpaIdText = String(term.mpaId[keys[0]]).trim();
+        }
+      }
+      
+      // Extract attributes
       if (term.mpaId['@_edqm-Id']) {
         mpaIdAttrs['@_edqm-Id'] = term.mpaId['@_edqm-Id'];
       }
@@ -96,6 +112,14 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
       if (term.mpaId['@_ema-Id']) {
         mpaIdAttrs['@_ema-Id'] = term.mpaId['@_ema-Id'];
       }
+    } else if (term.mpaId !== null && term.mpaId !== undefined) {
+      // Fallback: convert to string
+      mpaIdText = String(term.mpaId).trim();
+    }
+    
+    // Ensure mpaId is not empty - it's required as the unique identifier
+    if (!mpaIdText) {
+      throw new Error(`Term in lexicon ${lexiconName} has empty mpaId`);
     }
 
     // Extract term-name and short-name by language
