@@ -6,15 +6,9 @@ import { XMLParser } from 'fast-xml-parser';
 import { SEnslOtherEnvelope, NSLSubstanceType, RecommendedNameType, SubstanceSubstanceRelationType } from '@/types/sensl-other';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { baseParserConfig } from './xml-parser-config';
 
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '@_',
-  textNodeName: '#text',
-  parseAttributeValue: true,
-  trimValues: true,
-  removeNSPrefix: true,
-});
+const parser = new XMLParser(baseParserConfig);
 
 /**
  * Parse SEnsl-other XML file and convert to SEnslOtherEnvelope

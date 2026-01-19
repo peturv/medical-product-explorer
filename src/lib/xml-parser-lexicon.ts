@@ -6,16 +6,9 @@ import { XMLParser } from 'fast-xml-parser';
 import { CommonLexicon } from '@/types/npl-lexicon';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
+import { baseParserConfig } from './xml-parser-config';
 
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '@_',
-  textNodeName: '#text',
-  parseAttributeValue: true,
-  parseTagValue: false, // Don't parse tag text values as numbers/booleans to preserve strings like "001"
-  trimValues: true,
-  removeNSPrefix: true,
-});
+const parser = new XMLParser(baseParserConfig);
 
 /**
  * Check if the root element of a parsed XML is commonLexicon

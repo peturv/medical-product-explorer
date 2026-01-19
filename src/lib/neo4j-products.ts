@@ -18,6 +18,7 @@ export async function createProductIndexes(): Promise<void> {
     await session.run('CREATE INDEX product_nplid IF NOT EXISTS FOR (p:Product) ON (p.nplid)');
     await session.run('CREATE INDEX package_nplpackid IF NOT EXISTS FOR (p:Package) ON (p.nplpackid)');
     await session.run('CREATE INDEX pharmaceutical_product_id IF NOT EXISTS FOR (pp:PharmaceuticalProduct) ON (pp.id)');
+    await session.run('CREATE INDEX pack_condition_id IF NOT EXISTS FOR (pc:PackCondition) ON (pc.id)');
     
     logger.log('Product indexes created successfully');
   } finally {
@@ -51,6 +52,7 @@ export async function mergeProducts(products: MedProd[]): Promise<void> {
  * Merge a batch of products into Neo4j
  */
 async function mergeProductsBatch(session: any, products: MedProd[]): Promise<void> {
+  const batchSize = getBatchSize();
   const productData = products.map(product => ({
     nplid: product.nplid,
     medprodname: product.names?.medprodname?.['@_v'] || '',
@@ -204,6 +206,17 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
     otc: string | null;
   }> = [];
 
+  // Create pack condition data
+  const packConditionData: Array<{
+    nplpackid: string;
+    packConditionId: string;
+    packConditionMpaId: string;
+    pharmaceuticalProductId: string;
+    shelfLifeValue: string;
+    shelfLifeUnitMpaId: string;
+    storageTempMpaId: string;
+  }> = [];
+
   for (const product of products) {
     if (product.packages?.package) {
       const packages = Array.isArray(product.packages.package)
@@ -217,11 +230,59 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
           packText: pkg['pack-text']?.v || '',
           otc: pkg.prescription?.otc?.['@_v'] || null,
         });
+
+        // Extract all pack-condition-lx elements
+        if (pkg.storage?.['pack-condition-lx']) {
+          const packConditions = Array.isArray(pkg.storage['pack-condition-lx'])
+            ? pkg.storage['pack-condition-lx']
+            : [pkg.storage['pack-condition-lx']];
+          
+          for (const packCondition of packConditions) {
+            if (packCondition['@_id'] && packCondition['@_v']) {
+              const packConditionId = String(packCondition['@_id']);
+              const packConditionMpaId = String(packCondition['@_v']);
+              const pharmaceuticalProductId = String(packCondition['@_pharmaceutical-product-id'] || '');
+              
+              // Extract shelf-life value and shelf-life-unit-lx and storage-temp-lx
+              let shelfLifeValue: string | null = null;
+              let shelfLifeUnitMpaId: string | null = null;
+              let storageTempMpaId: string | null = null;
+
+              const shelfLife = (packCondition as any)['shelf-life'];
+              if (shelfLife) {
+                // shelf-life has cardinality 1, so it's a single object
+                // Extract shelf-life value (@_v attribute)
+                if ((shelfLife as any)['@_v'] !== undefined) {
+                  shelfLifeValue = String((shelfLife as any)['@_v']);
+                }
+                // Extract shelf-life-unit-lx
+                if ((shelfLife as any)['shelf-life-unit-lx']?.['@_v']) {
+                  shelfLifeUnitMpaId = String((shelfLife as any)['shelf-life-unit-lx']['@_v']);
+                }
+                // Extract storage-temp-lx
+                if ((shelfLife as any)['storage-temp-lx']?.['@_v']) {
+                  storageTempMpaId = String((shelfLife as any)['storage-temp-lx']['@_v']);
+                }
+              }
+
+              packConditionData.push({
+                nplpackid: pkg.nplpackid,
+                packConditionId,
+                packConditionMpaId,
+                pharmaceuticalProductId,
+                shelfLifeValue: shelfLifeValue || '',
+                shelfLifeUnitMpaId: shelfLifeUnitMpaId || '',
+                storageTempMpaId: storageTempMpaId || '',
+              });
+            }
+          }
+        }
       }
     }
   }
 
   if (packageData.length > 0) {
+    // First, create packages and relationships to products
     await session.run(
       `UNWIND $packages AS pkgData
        MATCH (product:Product {nplid: pkgData.nplid})
@@ -230,9 +291,46 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
            pkg.otc = pkgData.otc,
            pkg.updatedAt = datetime(),
            pkg.name = pkgData.nplpackid
-       MERGE (product)-[:HAS_PACKAGE]->(pkg)`,
+       MERGE (pkg)-[:INCLUDES]->(product)`,
       { packages: packageData }
     );
+
+    // Create PackCondition nodes and relationships
+    if (packConditionData.length > 0) {
+      for (let i = 0; i < packConditionData.length; i += batchSize) {
+        const batch = packConditionData.slice(i, i + batchSize);
+        
+        // Create PackCondition nodes with relationships to Package, PharmaceuticalProduct, and lexicon Terms
+        await session.run(
+          `UNWIND $packConditions AS pcData
+           MATCH (pkg:Package {nplpackid: pcData.nplpackid})
+           OPTIONAL MATCH (pp:PharmaceuticalProduct {id: pcData.pharmaceuticalProductId})
+           OPTIONAL MATCH (packConditionTerm:Term {id: pcData.packConditionMpaId, lexiconName: 'pack-condition-lx'})
+           OPTIONAL MATCH (shelfLifeUnitTerm:Term {id: pcData.shelfLifeUnitMpaId, lexiconName: 'shelf-life-unit-lx'})
+           OPTIONAL MATCH (storageTempTerm:Term {id: pcData.storageTempMpaId, lexiconName: 'storage-temp-lx'})
+           MERGE (pc:PackCondition {id: pcData.packConditionId})
+           SET pc.shelfLife = pcData.shelfLifeValue,
+               pc.name = COALESCE(packConditionTerm.en_short, ''),
+               pc.shelfLifeUnit = COALESCE(shelfLifeUnitTerm.en_short, ''),
+               pc.storageTemp = COALESCE(storageTempTerm.en_short, ''),
+               pc.updatedAt = datetime()
+           MERGE (pkg)-[:HAS_PACK_CONDITION]->(pc)
+           FOREACH (pharmProd IN CASE WHEN pp IS NOT NULL THEN [pp] ELSE [] END |
+             MERGE (pc)-[:FOR_PHARMACEUTICAL_PRODUCT]->(pharmProd)
+           )
+           FOREACH (term IN CASE WHEN packConditionTerm IS NOT NULL THEN [packConditionTerm] ELSE [] END |
+             MERGE (pc)-[:HAS_PACK_CONDITION_TYPE]->(term)
+           )
+           FOREACH (term IN CASE WHEN shelfLifeUnitTerm IS NOT NULL THEN [shelfLifeUnitTerm] ELSE [] END |
+             MERGE (pc)-[:HAS_SHELF_LIFE_UNIT]->(term)
+           )
+           FOREACH (term IN CASE WHEN storageTempTerm IS NOT NULL THEN [storageTempTerm] ELSE [] END |
+             MERGE (pc)-[:HAS_STORAGE_TEMP]->(term)
+           )`,
+          { packConditions: batch }
+        );
+      }
+    }
   }
 }
 
@@ -247,6 +345,7 @@ export async function deleteAllProducts(): Promise<void> {
     await session.run('MATCH (p:Product) DETACH DELETE p');
     await session.run('MATCH (p:Package) DETACH DELETE p');
     await session.run('MATCH (pp:PharmaceuticalProduct) DETACH DELETE pp');
+    await session.run('MATCH (pc:PackCondition) DETACH DELETE pc');
     await session.run('MATCH (o:Organization) WHERE NOT (o)<-[:HAS_ORGANIZATION]-() DETACH DELETE o');
     
     logger.log('All products deleted successfully');

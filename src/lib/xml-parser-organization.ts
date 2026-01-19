@@ -6,16 +6,9 @@ import { XMLParser } from 'fast-xml-parser';
 import { Organizations } from '@/types/npl-organization';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { baseParserConfig } from './xml-parser-config';
 
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '@_',
-  textNodeName: '#text',
-  parseAttributeValue: false, // Keep IDs as strings
-  parseTagValue: false, // Keep all values as strings
-  trimValues: true,
-  removeNSPrefix: true,
-});
+const parser = new XMLParser(baseParserConfig);
 
 /**
  * Parse organization XML file

@@ -6,15 +6,9 @@ import { XMLParser } from 'fast-xml-parser';
 import { SEnslSsiEnvelope, Substance, SubstanceCommon, NameType, CodeType, VersionType, CvType } from '@/types/sensl-ssi';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { baseParserConfig } from './xml-parser-config';
 
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '@_',
-  textNodeName: '#text',
-  parseAttributeValue: true,
-  trimValues: true,
-  removeNSPrefix: true,
-});
+const parser = new XMLParser(baseParserConfig);
 
 /**
  * Parse SEnsl-ssi XML file and convert to SEnslSsiEnvelope

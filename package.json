@@ -16,6 +16,7 @@
     "reimport:substances": "yarn clear:substances && yarn import:substances",
     "reimport:products": "yarn clear:products && yarn import:products",
     "reimport:lexicons": "yarn clear:lexicons && yarn import:lexicons",
+    "reimport:all": "yarn clear:all && yarn import:all",
     "clear:codesystems": "tsx src/scripts/clear-codesystems.ts",
     "clear:substances": "tsx src/scripts/clear-substances.ts",
     "clear:products": "tsx src/scripts/clear-products.ts",

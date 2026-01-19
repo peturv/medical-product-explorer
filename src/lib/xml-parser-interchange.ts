@@ -10,16 +10,9 @@ import {
 } from '@/types/npl-interchange';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { baseParserConfig } from './xml-parser-config';
 
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '@_',
-  textNodeName: '#text',
-  parseAttributeValue: false, // Keep IDs as strings
-  parseTagValue: false, // Keep all values as strings
-  trimValues: true,
-  removeNSPrefix: true,
-});
+const parser = new XMLParser(baseParserConfig);
 
 /**
  * Parse interchange-substance-group XML file
