@@ -9,7 +9,11 @@
     "start": "next start",
     "lint": "next lint",
     "import:all-codesystems": "tsx src/scripts/import-all-codesystems.ts",
-    "clear:database": "tsx src/scripts/clear-database.ts"
+    "import:sensl-other": "tsx src/scripts/import-sensl-other.ts",
+    "import:sensl-ssi": "tsx src/scripts/import-sensl-ssi.ts",
+    "clear:database": "tsx src/scripts/clear-database.ts",
+    "clear:nsl-substances": "tsx src/scripts/clear-nsl-substances.ts",
+    "clear:ssi-substances": "tsx src/scripts/clear-ssi-substances.ts"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
