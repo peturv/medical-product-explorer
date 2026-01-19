@@ -10,6 +10,7 @@
     "lint": "next lint",
     "import:all-codesystems": "tsx src/scripts/import-all-codesystems.ts",
     "import:substances": "tsx src/scripts/import-substances.ts",
+    "reimport": "yarn clear:substances && yarn import:substances",
     "clear:database": "tsx src/scripts/clear-database.ts",
     "clear:substances": "tsx src/scripts/clear-substances.ts"
   },

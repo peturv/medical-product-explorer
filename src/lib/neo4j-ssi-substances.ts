@@ -25,7 +25,7 @@ export async function mergeSSISubstances(substances: Substance[], batchSize: num
     for (let i = 0; i < substances.length; i += batchSize) {
       const batchStartTime = Date.now();
       const batch = substances.slice(i, i + batchSize);
-      await mergeSSISubstancesBatch(session, batch);
+      await mergeSSISubstancesBatch(session, batch, i);
       const batchDuration = Date.now() - batchStartTime;
       
       const processed = Math.min(i + batchSize, substances.length);
@@ -42,7 +42,8 @@ export async function mergeSSISubstances(substances: Substance[], batchSize: num
  */
 async function mergeSSISubstancesBatch(
   session: any,
-  substances: Substance[]
+  substances: Substance[],
+  batchStartIndex: number
 ): Promise<void> {
   // Helper to extract seNSLid from SSI substance
   const getSeNSLid = (substance: Substance): string | null => {
@@ -95,6 +96,7 @@ async function mergeSSISubstancesBatch(
   }
 
   // Batch merge substances - use Substance node (not SSISubstance), merge with existing NSL data
+  const substancesStart = Date.now();
   // Store codes as a list property on the Substance node
   await session.run(
     `UNWIND $substances AS substanceData
@@ -109,6 +111,7 @@ async function mergeSSISubstancesBatch(
       substances: substanceData,
     }
   );
+  const substancesDuration = ((Date.now() - substancesStart) / 1000).toFixed(2);
 
   // Batch merge substance names
   const nameData: Array<{
@@ -156,8 +159,8 @@ async function mergeSSISubstancesBatch(
   }
 
   if (nameData.length > 0) {
-    // Optimize: Single query that creates nodes and relationships efficiently
-    // The index on Substance.seNSLid and SubstanceName composite index should be used
+    const namesCreateStart = Date.now();
+    // Step 1: Create all SubstanceName nodes first (fast, uses composite index)
     await session.run(
       `UNWIND $names AS nameData
        MERGE (name:SubstanceName {
@@ -169,14 +172,34 @@ async function mergeSSISubstancesBatch(
            name.status = nameData.officialNameStatus,
            name.nameType = nameData.nameType,
            name.name = nameData.name,
-           name.updatedAt = datetime()
-       WITH name, nameData.seNSLid AS seNSLid
-       MATCH (substance:Substance {seNSLid: seNSLid})
+           name.updatedAt = datetime()`,
+      {
+        names: nameData,
+      }
+    );
+    const namesCreateDuration = ((Date.now() - namesCreateStart) / 1000).toFixed(2);
+
+    const namesRelStart = Date.now();
+    // Step 2: Create relationships (single query, uses indexes)
+    await session.run(
+      `UNWIND $names AS nameData
+       MATCH (substance:Substance {seNSLid: nameData.seNSLid})
+       MATCH (name:SubstanceName {
+         seNSLid: nameData.seNSLid,
+         nameTypeTermId: nameData.nameTypeTermId,
+         languageCv: nameData.languageCv
+       })
        MERGE (substance)-[:HAS_NAME]->(name)`,
       {
         names: nameData,
       }
     );
+    const namesRelDuration = ((Date.now() - namesRelStart) / 1000).toFixed(2);
+    const batchLabel = `${batchStartIndex + 1}-${batchStartIndex + substances.length}`;
+    console.log(`    [batch ${batchLabel}] substances: ${substancesDuration}s, names create: ${namesCreateDuration}s, names rel: ${namesRelDuration}s`);
+  } else {
+    const batchLabel = `${batchStartIndex + 1}-${batchStartIndex + substances.length}`;
+    console.log(`    [batch ${batchLabel}] substances: ${substancesDuration}s, names: 0.00s (no names)`);
   }
 
   // Codes are now stored as a list property on the Substance node, so no separate code processing needed
