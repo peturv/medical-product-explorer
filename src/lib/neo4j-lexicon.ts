@@ -1,0 +1,201 @@
+/**
+ * Neo4j functions for merging NPL lexicons
+ */
+
+import { getSession } from './neo4j';
+import { CommonLexicon, CommonTerm } from '@/types/npl-lexicon';
+import { logger } from './logger';
+import { getBatchSize } from './batch-config';
+
+/**
+ * Create indexes for lexicon-related nodes
+ */
+export async function createLexiconIndexes(): Promise<void> {
+  const session = await getSession();
+  try {
+    logger.log('Creating indexes for lexicons...');
+    
+    await session.run('CREATE INDEX lexicon_name IF NOT EXISTS FOR (l:Lexicon) ON (l.name)');
+    await session.run('CREATE INDEX term_mpaid IF NOT EXISTS FOR (t:Term) ON (t.mpaId)');
+    
+    logger.log('Lexicon indexes created successfully');
+  } finally {
+    await session.close();
+  }
+}
+
+/**
+ * Merge NPL lexicons into Neo4j
+ * 
+ * @param lexicons Array of lexicons to merge
+ */
+export async function mergeLexicons(lexicons: CommonLexicon[]): Promise<void> {
+  const session = await getSession();
+  
+  try {
+    for (const lexicon of lexicons) {
+      await mergeLexicon(session, lexicon);
+    }
+  } finally {
+    await session.close();
+  }
+}
+
+/**
+ * Merge a single lexicon into Neo4j
+ */
+async function mergeLexicon(session: any, lexicon: CommonLexicon): Promise<void> {
+  const header = lexicon.commonHeader;
+  const lexiconName = header['lexicon-name'];
+  const lexiconDescription = header['lexicon-description'];
+
+  // Create or update Lexicon node
+  await session.run(
+    `MERGE (lexicon:Lexicon {name: $lexiconName})
+     SET lexicon.description = $lexiconDescription,
+         lexicon.updatedAt = datetime()`,
+    {
+      lexiconName,
+      lexiconDescription,
+    }
+  );
+
+  // Process terms
+  const terms = Array.isArray(lexicon.commonTerm) ? lexicon.commonTerm : [lexicon.commonTerm];
+  const batchSize = getBatchSize();
+
+  for (let i = 0; i < terms.length; i += batchSize) {
+    const batch = terms.slice(i, i + batchSize);
+    await mergeTermsBatch(session, lexiconName, batch);
+    
+    const processed = Math.min(i + batchSize, terms.length);
+    logger.log(`  Processed ${processed}/${terms.length} terms for ${lexiconName}...`);
+  }
+}
+
+/**
+ * Merge a batch of terms into Neo4j
+ */
+async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonTerm[]): Promise<void> {
+  const termData = terms.map(term => {
+    // Extract mpaId text content and attributes
+    // mpaId can be a string (just text) or an object with #text and attributes
+    let mpaIdText = '';
+    const mpaIdAttrs: any = {};
+
+    if (typeof term.mpaId === 'string') {
+      mpaIdText = term.mpaId;
+    } else if (term.mpaId && typeof term.mpaId === 'object') {
+      mpaIdText = term.mpaId['#text'] || '';
+      if (term.mpaId['@_edqm-Id']) {
+        mpaIdAttrs['@_edqm-Id'] = term.mpaId['@_edqm-Id'];
+      }
+      if (term.mpaId['@_ehm-Id']) {
+        mpaIdAttrs['@_ehm-Id'] = term.mpaId['@_ehm-Id'];
+      }
+      if (term.mpaId['@_ema-Id']) {
+        mpaIdAttrs['@_ema-Id'] = term.mpaId['@_ema-Id'];
+      }
+    }
+
+    // Extract term-name and short-name by language
+    // The value is in the "v" attribute, language is in "xml:lang" or "lang" attribute
+    const termNames = Array.isArray(term['term-name']) ? term['term-name'] : [term['term-name']];
+    const shortNames = Array.isArray(term['short-name']) ? term['short-name'] : [term['short-name']];
+
+    let enTerm = '';
+    let svTerm = '';
+    let enShort = '';
+    let svShort = '';
+
+    for (const tn of termNames) {
+      if (!tn) continue;
+      
+      // Check both xml:lang and lang (parser might remove namespace prefix)
+      const lang = tn['@_xml:lang'] || tn['@_lang'] || '';
+      const value = tn['@_v'] || '';
+      
+      if (lang === 'en') {
+        enTerm = value;
+      } else if (lang === 'sv') {
+        svTerm = value;
+      }
+    }
+
+    for (const sn of shortNames) {
+      if (!sn) continue;
+      
+      // Check both xml:lang and lang (parser might remove namespace prefix)
+      const lang = sn['@_xml:lang'] || sn['@_lang'] || '';
+      const value = sn['@_v'] || '';
+      
+      if (lang === 'en') {
+        enShort = value;
+      } else if (lang === 'sv') {
+        svShort = value;
+      }
+    }
+
+    // Extract status code
+    const status = term.status?.['@_status-code'] || null;
+
+    // Build term properties
+    const termProps: any = {
+      lexiconName,
+      mpaId: mpaIdText,
+      enTerm,
+      svTerm,
+      enShort,
+      svShort,
+      status,
+    };
+
+    // Add mpaId attributes as properties
+    if (mpaIdAttrs['@_edqm-Id']) {
+      termProps.edqmId = mpaIdAttrs['@_edqm-Id'];
+    }
+    if (mpaIdAttrs['@_ehm-Id']) {
+      termProps.ehmId = mpaIdAttrs['@_ehm-Id'];
+    }
+    if (mpaIdAttrs['@_ema-Id']) {
+      termProps.emaId = mpaIdAttrs['@_ema-Id'];
+    }
+
+    return termProps;
+  });
+
+  // Create terms and relationships
+  await session.run(
+    `UNWIND $terms AS termData
+     MATCH (lexicon:Lexicon {name: termData.lexiconName})
+     MERGE (term:Term {mpaId: termData.mpaId, lexiconName: termData.lexiconName})
+     SET term.en_term = termData.enTerm,
+         term.sv_term = termData.svTerm,
+         term.en_short = termData.enShort,
+         term.sv_short = termData.svShort,
+         term.status = termData.status,
+         term.edqmId = termData.edqmId,
+         term.ehmId = termData.ehmId,
+         term.emaId = termData.emaId,
+         term.updatedAt = datetime()
+     MERGE (lexicon)-[:CONTAINS]->(term)`,
+    { terms: termData }
+  );
+}
+
+/**
+ * Delete all lexicon-related nodes and relationships
+ */
+export async function deleteAllLexicons(): Promise<void> {
+  const session = await getSession();
+  try {
+    logger.log('Deleting all lexicons...');
+    
+    await session.run('MATCH (l:Lexicon) DETACH DELETE l');
+    await session.run('MATCH (t:Term) DETACH DELETE t');
+    
+    logger.log('All lexicons deleted successfully');
+  } finally {
+    await session.close();
+  }
+}
