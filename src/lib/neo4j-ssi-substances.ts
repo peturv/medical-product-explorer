@@ -4,6 +4,7 @@
 
 import { getSession } from './neo4j';
 import { Substance } from '@/types/sensl-ssi';
+import { logger } from './logger';
 
 interface RawSubstanceName {
   seNSLid: string;
@@ -58,12 +59,12 @@ export async function mergeSSISubstances(substances: Substance[], batchSize: num
     for (let i = 0; i < substances.length; i += batchSize) {
       const batchStartTime = Date.now();
       const batch = substances.slice(i, i + batchSize);
-      await mergeSSISubstancesBatch(session, batch, i);
+      await mergeSSISubstancesBatch(session, batch);
       const batchDuration = Date.now() - batchStartTime;
       
       const processed = Math.min(i + batchSize, substances.length);
       const batchSeconds = (batchDuration / 1000).toFixed(2);
-      console.log(`  Processed ${processed}/${substances.length} substances... (batch: ${batchSeconds}s)`);
+      logger.log(`  Processed ${processed}/${substances.length} substances... (batch: ${batchSeconds}s)`);
     }
   } finally {
     await session.close();
@@ -75,8 +76,7 @@ export async function mergeSSISubstances(substances: Substance[], batchSize: num
  */
 async function mergeSSISubstancesBatch(
   session: any,
-  substances: Substance[],
-  batchStartIndex: number
+  substances: Substance[]
 ): Promise<void> {
   // Helper to extract seNSLid from SSI substance
   
@@ -84,9 +84,6 @@ async function mergeSSISubstancesBatch(
   if (substanceData.length === 0) {
     return;
   }
-
-  // Batch merge substances - use Substance node (not SSISubstance), merge with existing NSL data
-  const substancesStart = Date.now();
   
   // Single unified query: merge substances, then unwind names and merge name nodes and relationships
   await session.run(
@@ -111,12 +108,7 @@ async function mergeSSISubstancesBatch(
     {
       substances: substanceData,
     }
-  );
-
-  const substancesDuration = ((Date.now() - substancesStart) / 1000).toFixed(2);
-  const batchLabel = `${batchStartIndex + 1}-${batchStartIndex + substances.length}`;
-  console.log(`    [batch ${batchLabel}] substances: ${substancesDuration}s`);
-
+  )
   // Codes are now stored as a list property on the Substance node, so no separate code processing needed
 }
 
@@ -179,7 +171,7 @@ export async function deleteSSISubstances(): Promise<void> {
   const session = await getSession();
   
   try {
-    console.log('Deleting SSI substance data...');
+    logger.log('Deleting SSI substance data...');
     
     // Cleanup legacy SubstanceVersion nodes (no longer created, but may exist from earlier imports)
     const versionResult = await session.run(
@@ -189,7 +181,7 @@ export async function deleteSSISubstances(): Promise<void> {
     );
     const deletedVersions = versionResult.records[0]?.get('deletedVersions') || 0;
     if (deletedVersions > 0) {
-      console.log(`  Deleted ${deletedVersions} legacy SubstanceVersion nodes`);
+      logger.log(`  Deleted ${deletedVersions} legacy SubstanceVersion nodes`);
     }
 
     // Note: SubstanceCode nodes are no longer created - codes are stored as a list property on Substance
@@ -201,7 +193,7 @@ export async function deleteSSISubstances(): Promise<void> {
     );
     const deletedCodes = codeResult.records[0]?.get('deletedCodes') || 0;
     if (deletedCodes > 0) {
-      console.log(`  Deleted ${deletedCodes} legacy SubstanceCode nodes`);
+      logger.log(`  Deleted ${deletedCodes} legacy SubstanceCode nodes`);
     }
     
     // Delete SubstanceName nodes and their relationships
@@ -211,9 +203,9 @@ export async function deleteSSISubstances(): Promise<void> {
        RETURN count(sn) as deletedNames`
     );
     const deletedNames = nameResult.records[0]?.get('deletedNames') || 0;
-    console.log(`  Deleted ${deletedNames} SubstanceName nodes`);
+    logger.log(`  Deleted ${deletedNames} SubstanceName nodes`);
     
-    console.log('Successfully deleted all SSI substance data');
+    logger.log('Successfully deleted all SSI substance data');
   } finally {
     await session.close();
   }

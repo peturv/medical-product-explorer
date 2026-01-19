@@ -4,6 +4,7 @@
 
 import { getSession } from './neo4j';
 import { NSLSubstanceType, RecommendedNameType, SubstanceSubstanceRelationType } from '@/types/sensl-other';
+import { logger } from './logger';
 
 /**
  * Merge NSL substances into Neo4j
@@ -34,21 +35,12 @@ export async function mergeNSLSubstances(substances: NSLSubstanceType[], batchSi
       
       if ((i + batchSize) % 1000 === 0 || i + batchSize >= substances.length) {
         const processed = Math.min(i + batchSize, substances.length);
-        console.log(`  Processed ${processed}/${substances.length} substances...`);
+        logger.log(`  Processed ${processed}/${substances.length} substances...`);
       }
     }
 
     // Second pass: Create all substance-substance relationships (now all nodes exist)
     if (allRelationData.length > 0) {
-      const hasProblemRel = allRelationData.some(r => 
-        r.fromSeNSLid === 'ID1IRRMCW19ULUHKMS' && 
-        r.toSeNSLid === 'IDE4POC5U9A8PVERT1' && 
-        r.relationCode === 'PARENT'
-      );
-      if (hasProblemRel) {
-        console.log('  DEBUG: Found PARENT relationship in allRelationData');
-      }
-
       const result = await session.run(
         `UNWIND $relations AS relationData
          MATCH (from:Substance {seNSLid: relationData.fromSeNSLid})
@@ -61,7 +53,7 @@ export async function mergeNSLSubstances(substances: NSLSubstanceType[], batchSi
       );
       
       const created = result.records[0]?.get('created')?.toNumber() || 0;
-      console.log(`  Created ${created} substance-substance relationships from ${allRelationData.length} definitions`);
+      logger.log(`  Created ${created} substance-substance relationships from ${allRelationData.length} definitions`);
     }
   } finally {
     await session.close();
@@ -165,7 +157,7 @@ export async function createSubstanceIndexes(): Promise<void> {
   const session = await getSession();
   
   try {
-    console.log('Creating substance indexes...');
+    logger.log('Creating substance indexes...');
     
     // Index for Substance nodes (by seNSLid)
     // Used in: MERGE (substance:Substance {seNSLid: ...}) and MATCH (substance:Substance {seNSLid: ...})
@@ -192,7 +184,7 @@ export async function createSubstanceIndexes(): Promise<void> {
        ON (sn.seNSLid, sn.nameTypeTermId, sn.languageCv)`
     );
     
-    console.log('Substance indexes created successfully');
+    logger.log('Substance indexes created successfully');
   } finally {
     await session.close();
   }
@@ -211,7 +203,7 @@ export async function deleteAllSubstances(): Promise<void> {
   const session = await getSession();
   
   try {
-    console.log('Deleting all substance data...');
+    logger.log('Deleting all substance data...');
     
     // Cleanup legacy SubstanceVersion nodes (no longer created, but may exist from earlier imports)
     const versionResult = await session.run(
@@ -221,7 +213,7 @@ export async function deleteAllSubstances(): Promise<void> {
     );
     const deletedVersions = versionResult.records[0]?.get('deletedVersions') || 0;
     if (deletedVersions > 0) {
-      console.log(`  Deleted ${deletedVersions} legacy SubstanceVersion nodes`);
+      logger.log(`  Deleted ${deletedVersions} legacy SubstanceVersion nodes`);
     }
     
     // Note: SubstanceCode nodes are no longer created - codes are stored as a list property on Substance
@@ -233,7 +225,7 @@ export async function deleteAllSubstances(): Promise<void> {
     );
     const deletedCodes = codeResult.records[0]?.get('deletedCodes') || 0;
     if (deletedCodes > 0) {
-      console.log(`  Deleted ${deletedCodes} legacy SubstanceCode nodes`);
+      logger.log(`  Deleted ${deletedCodes} legacy SubstanceCode nodes`);
     }
     
     // Delete SubstanceName nodes and their relationships (from SSI)
@@ -243,7 +235,7 @@ export async function deleteAllSubstances(): Promise<void> {
        RETURN count(sn) as deletedNames`
     );
     const deletedNames = nameResult.records[0]?.get('deletedNames') || 0;
-    console.log(`  Deleted ${deletedNames} SubstanceName nodes`);
+    logger.log(`  Deleted ${deletedNames} SubstanceName nodes`);
     
     // Delete RecommendedName nodes and their relationships (from NSL)
     const recommendedNameResult = await session.run(
@@ -252,7 +244,7 @@ export async function deleteAllSubstances(): Promise<void> {
        RETURN count(rn) as deletedRecommendedNames`
     );
     const deletedRecommendedNames = recommendedNameResult.records[0]?.get('deletedRecommendedNames') || 0;
-    console.log(`  Deleted ${deletedRecommendedNames} RecommendedName nodes`);
+    logger.log(`  Deleted ${deletedRecommendedNames} RecommendedName nodes`);
     
     // Delete Substance nodes and their relationships (unified from both sources)
     const substanceResult = await session.run(
@@ -261,9 +253,9 @@ export async function deleteAllSubstances(): Promise<void> {
        RETURN count(s) as deletedSubstances`
     );
     const deletedSubstances = substanceResult.records[0]?.get('deletedSubstances') || 0;
-    console.log(`  Deleted ${deletedSubstances} Substance nodes`);
+    logger.log(`  Deleted ${deletedSubstances} Substance nodes`);
     
-    console.log('Successfully deleted all substance data');
+    logger.log('Successfully deleted all substance data');
   } finally {
     await session.close();
   }
