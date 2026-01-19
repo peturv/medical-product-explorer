@@ -16,6 +16,7 @@ export async function createOrganizationIndexes(): Promise<void> {
     logger.log('Creating indexes for organizations...');
     
     await session.run('CREATE INDEX organization_id IF NOT EXISTS FOR (o:Organization) ON (o.id)');
+    await session.run('CREATE INDEX organization_country IF NOT EXISTS FOR (o:Organization) ON (o.country)');
     
     logger.log('Organization indexes created successfully');
   } finally {
@@ -97,6 +98,18 @@ export async function mergeOrganizations(data: Organizations): Promise<void> {
       const processed = Math.min(i + batchSize, organizations.length);
       logger.log(`  Processed ${processed}/${organizations.length} organizations...`);
     }
+    
+    // Create relationships to country-lx terms
+    logger.log('Creating relationships to country-lx terms...');
+    const relationshipResult = await session.run(
+      `MATCH (org:Organization)
+       WHERE org.country IS NOT NULL
+       MATCH (term:Term {id: org.country, lexiconName: 'country-lx'})
+       MERGE (org)-[:HAS_COUNTRY]->(term)
+       RETURN count(*) as created`
+    );
+    const relationshipCount = relationshipResult.records[0]?.get('created')?.toNumber() || 0;
+    logger.log(`  Created ${relationshipCount} country relationships`);
   } finally {
     await session.close();
   }

@@ -16,7 +16,8 @@ export async function createLexiconIndexes(): Promise<void> {
     logger.log('Creating indexes for lexicons...');
     
     await session.run('CREATE INDEX lexicon_name IF NOT EXISTS FOR (l:Lexicon) ON (l.name)');
-    await session.run('CREATE INDEX term_mpaid IF NOT EXISTS FOR (t:Term) ON (t.mpaId)');
+    await session.run('CREATE INDEX term_id IF NOT EXISTS FOR (t:Term) ON (t.id)');
+    await session.run('CREATE INDEX term_id_lexicon IF NOT EXISTS FOR (t:Term) ON (t.id, t.lexiconName)');
     
     logger.log('Lexicon indexes created successfully');
   } finally {
@@ -166,7 +167,7 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
     // Build term properties
     const termProps: any = {
       lexiconName,
-      mpaId: mpaIdText,
+      id: mpaIdText,
       enTerm,
       svTerm,
       enShort,
@@ -192,7 +193,7 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
   await session.run(
     `UNWIND $terms AS termData
      MATCH (lexicon:Lexicon {name: termData.lexiconName})
-     MERGE (term:Term {mpaId: termData.mpaId, lexiconName: termData.lexiconName})
+     MERGE (term:Term {id: termData.id, lexiconName: termData.lexiconName})
      SET term.en_term = termData.enTerm,
          term.sv_term = termData.svTerm,
          term.en_short = termData.enShort,
