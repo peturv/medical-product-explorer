@@ -13,7 +13,7 @@ const parser = new XMLParser({
   textNodeName: '#text',
   parseAttributeValue: true,
   trimValues: true,
-  parseTrueNumberOnly: false,
+  removeNSPrefix: true,
 });
 
 /**

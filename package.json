@@ -8,7 +8,6 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "import:code-status-iso": "tsx src/scripts/import-code-status-iso.ts",
     "import:all-codesystems": "tsx src/scripts/import-all-codesystems.ts",
     "clear:database": "tsx src/scripts/clear-database.ts"
   },
