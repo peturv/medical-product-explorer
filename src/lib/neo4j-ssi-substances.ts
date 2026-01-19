@@ -3,7 +3,7 @@
  */
 
 import { getSession } from './neo4j';
-import { Substance, NameType, CodeType, VersionType } from '@/types/sensl-ssi';
+import { Substance } from '@/types/sensl-ssi';
 
 /**
  * Merge SSI substances into Neo4j
@@ -11,7 +11,7 @@ import { Substance, NameType, CodeType, VersionType } from '@/types/sensl-ssi';
  * - SSISubstance nodes with substanceId and properties
  * - SubstanceName nodes for each name
  * - SubstanceCode nodes for each code
- * - Version nodes for each version
+ * - Effective date stored as property on SSISubstance (was a node before)
  * - Relationships between them
  * 
  * @param substances Array of SSI substances to merge
@@ -83,7 +83,7 @@ async function mergeSSISubstancesBatch(
       substanceClassificationTermId: common.substanceClassificationCv?.termId || null,
       names: common.substanceNames.substanceName,
       codes: common.substanceCodes?.substanceCode || [],
-      versions: common.versions.version,
+      effectiveDate: common.versions.version?.[0]?.effectiveDate || null,
       referenceComment: common.referenceInformation?.comment || null,
     };
   });
@@ -95,6 +95,7 @@ async function mergeSSISubstancesBatch(
      SET substance.substanceClassificationCv = substanceData.substanceClassificationCv,
          substance.substanceClassificationTermId = substanceData.substanceClassificationTermId,
          substance.referenceComment = substanceData.referenceComment,
+         substance.effectiveDate = substanceData.effectiveDate,
          substance.updatedAt = datetime()`,
     {
       substances: substanceData,
@@ -192,39 +193,6 @@ async function mergeSSISubstancesBatch(
     );
   }
 
-  // Batch merge versions
-  const versionData: Array<{
-    substanceId: string;
-    effectiveDate: string;
-  }> = [];
-
-  for (const substance of substances) {
-    const common = substance.common;
-    const substanceId = getSubstanceIdentifier(substance);
-
-    for (const version of common.versions.version) {
-      versionData.push({
-        substanceId: substanceId,
-        effectiveDate: version.effectiveDate,
-      });
-    }
-  }
-
-  if (versionData.length > 0) {
-    await session.run(
-      `UNWIND $versions AS versionData
-       MATCH (substance:SSISubstance {substanceId: versionData.substanceId})
-       MERGE (version:SubstanceVersion {
-         substanceId: versionData.substanceId,
-         effectiveDate: versionData.effectiveDate
-       })
-       SET version.updatedAt = datetime()
-       MERGE (substance)-[:HAS_VERSION]->(version)`,
-      {
-        versions: versionData,
-      }
-    );
-  }
 }
 
 /**
@@ -257,13 +225,6 @@ export async function createSSISubstanceIndexes(): Promise<void> {
        ON (sc.substanceId, sc.code, sc.codeSystemCv)`
     );
     
-    // Index for SubstanceVersion nodes
-    await session.run(
-      `CREATE INDEX substance_version_composite IF NOT EXISTS
-       FOR (sv:SubstanceVersion)
-       ON (sv.substanceId, sv.effectiveDate)`
-    );
-    
     console.log('SSI substance indexes created successfully');
   } finally {
     await session.close();
@@ -272,23 +233,24 @@ export async function createSSISubstanceIndexes(): Promise<void> {
 
 /**
  * Delete all SSI substance data imported from SEnsl_ssi.xml
- * This includes SSISubstance nodes, SubstanceName, SubstanceCode, SubstanceVersion nodes, and their relationships
+ * This includes SSISubstance nodes, SubstanceName, SubstanceCode nodes, and their relationships
  */
 export async function deleteSSISubstances(): Promise<void> {
   const session = await getSession();
   
   try {
     console.log('Deleting SSI substance data...');
-    
-    // Delete SubstanceVersion nodes and their relationships
+    // Cleanup legacy SubstanceVersion nodes (no longer created, but may exist from earlier imports)
     const versionResult = await session.run(
       `MATCH (sv:SubstanceVersion)
        DETACH DELETE sv
        RETURN count(sv) as deletedVersions`
     );
     const deletedVersions = versionResult.records[0]?.get('deletedVersions') || 0;
-    console.log(`  Deleted ${deletedVersions} SubstanceVersion nodes`);
-    
+    if (deletedVersions > 0) {
+      console.log(`  Deleted ${deletedVersions} legacy SubstanceVersion nodes`);
+    }
+
     // Delete SubstanceCode nodes and their relationships
     const codeResult = await session.run(
       `MATCH (sc:SubstanceCode)
