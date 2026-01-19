@@ -15,9 +15,9 @@ async function main() {
     await createProductIndexes();
     logger.log('');
     
-    // Get all product files and limit to first 10 for testing
+    // Get all product files and limit to first 100 for testing
     const allFiles = getProductFiles();
-    const filesToImport = allFiles.slice(0, 10);
+    const filesToImport = allFiles.slice(0, 1000);
     
     logger.log(`Found ${allFiles.length} product files, importing first ${filesToImport.length}...\n`);
     
