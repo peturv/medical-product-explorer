@@ -101,7 +101,38 @@ async function mergeNSLSubstancesBatch(
     );
   }
 
-  // Note: Substance-substance relations will be added later as requested
+  // Batch merge substance-substance relations
+  const relationData: Array<{
+    fromSeNSLid: string;
+    toSeNSLid: string;
+    relationCode: string;
+    relationCodeSystem: string;
+  }> = [];
+
+  for (const substance of substances) {
+    if (substance.substanceSubstanceRelation) {
+      for (const relation of substance.substanceSubstanceRelation) {
+        relationData.push({
+          fromSeNSLid: substance.seNSLid,
+          toSeNSLid: relation.relatedSeNSLid,
+          relationCode: relation.substSubstRelation.code,
+          relationCodeSystem: relation.substSubstRelation.codeSystem,
+        });
+      }
+    }
+  }
+
+  if (relationData.length > 0) {
+    await session.run(
+      `UNWIND $relations AS relationData
+       MATCH (from:Substance {seNSLid: relationData.fromSeNSLid})
+       MATCH (to:Substance {seNSLid: relationData.toSeNSLid})
+       MERGE (from)-[rel:RELATED_TO {type: relationData.relationCode}]->(to)`,
+      {
+        relations: relationData,
+      }
+    );
+  }
 }
 
 /**
