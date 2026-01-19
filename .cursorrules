@@ -2,7 +2,7 @@
 
 ## General Guidelines
 - Follow TypeScript best practices
-- Use Next.js 15+ App Router conventions
+- Use Next.js 16+ App Router conventions
 - Maintain clean, readable code
 
 ## Communication Rules
@@ -13,8 +13,16 @@
 - Use async/await for asynchronous operations
 - Prefer functional components with hooks
 - Use TypeScript strict mode
+- Prefer double quotation marks over single
+- Avoid using semicolon except when strictly necessary
 
 ## Project-Specific
 - This project uses Neo4j for graph database
 - Medical substances and products are the core domain entities
 - Graph visualization is a key feature
+
+## Development Workflow Rules
+- **Follow instructions directly** - If the user asks for a specific approach (e.g., "unify the query"), implement it as requested without modification
+- **Avoid premature optimization** - Do not split, refactor, or optimize code before the user has tested the requested approach
+- **Test before rewriting** - When asked to implement something, implement it and let the user test it. Only make changes if there are actual problems, not anticipated ones
+- **Do not present false information** - Never present information I know is false, period
