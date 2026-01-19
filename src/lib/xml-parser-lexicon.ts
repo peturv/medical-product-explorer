@@ -35,6 +35,39 @@ function isCommonLexicon(parsed: any): boolean {
 }
 
 /**
+ * Detect the root element type of a parsed XML
+ */
+export function detectRootElement(parsed: any): 'commonLexicon' | 'interchange-substance-groups' | 'interchange-pharmform-groups' | 'interchange-strength-groups' | 'unknown' {
+  if (isCommonLexicon(parsed)) {
+    return 'commonLexicon';
+  }
+  
+  if (parsed['interchange-substance-groups'] !== undefined || parsed['interchange-substance-group'] !== undefined) {
+    return 'interchange-substance-groups';
+  }
+  
+  if (parsed['interchange-pharmform-groups'] !== undefined || parsed['interchange-pharmform-group'] !== undefined) {
+    return 'interchange-pharmform-groups';
+  }
+  
+  if (parsed['interchange-strength-groups'] !== undefined || parsed['interchange-strength-group'] !== undefined) {
+    return 'interchange-strength-groups';
+  }
+  
+  return 'unknown';
+}
+
+/**
+ * Parse XML file and detect root element type
+ */
+export function parseXmlAndDetectRoot(filePath: string): { rootType: string; parsed: any } {
+  const xmlContent = readFileSync(filePath, 'utf-8');
+  const parsed = parser.parse(xmlContent);
+  const rootType = detectRootElement(parsed);
+  return { rootType, parsed };
+}
+
+/**
  * Parse NPL lexicon XML file and convert to CommonLexicon
  * Returns null if the root element is not commonLexicon
  */

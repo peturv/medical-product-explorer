@@ -3,6 +3,7 @@ import { resolve } from 'path';
 config({ path: resolve(process.cwd(), '.env.local') });
 
 import { deleteAllLexicons } from '@/lib/neo4j-lexicon';
+import { deleteAllInterchangeGroups } from '@/lib/neo4j-interchange';
 import { closeDriver } from '@/lib/neo4j';
 import { logger } from '@/lib/logger';
 
@@ -10,6 +11,8 @@ async function main() {
   try {
     logger.log('Starting to clear all lexicon data...');
     await deleteAllLexicons();
+    logger.log('Clearing interchange groups...');
+    await deleteAllInterchangeGroups();
     logger.log('Successfully cleared all lexicon data!');
   } catch (error) {
     logger.error('Error clearing lexicon data:', error);
