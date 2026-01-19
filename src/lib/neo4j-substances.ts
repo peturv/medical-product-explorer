@@ -19,15 +19,49 @@ export async function mergeNSLSubstances(substances: NSLSubstanceType[], batchSi
   const session = await getSession();
   
   try {
-    // Process substances in batches
+    // Collect all relationship data across all batches
+    const allRelationData: Array<{
+      fromSeNSLid: string;
+      toSeNSLid: string;
+      relationCode: string;
+    }> = [];
+
+    // First pass: Create all Substance nodes and collect relationship data
     for (let i = 0; i < substances.length; i += batchSize) {
       const batch = substances.slice(i, i + batchSize);
-      await mergeNSLSubstancesBatch(session, batch);
+      const batchRelationData = await mergeNSLSubstancesBatch(session, batch);
+      allRelationData.push(...batchRelationData);
       
       if ((i + batchSize) % 1000 === 0 || i + batchSize >= substances.length) {
         const processed = Math.min(i + batchSize, substances.length);
         console.log(`  Processed ${processed}/${substances.length} substances...`);
       }
+    }
+
+    // Second pass: Create all substance-substance relationships (now all nodes exist)
+    if (allRelationData.length > 0) {
+      const hasProblemRel = allRelationData.some(r => 
+        r.fromSeNSLid === 'ID1IRRMCW19ULUHKMS' && 
+        r.toSeNSLid === 'IDE4POC5U9A8PVERT1' && 
+        r.relationCode === 'PARENT'
+      );
+      if (hasProblemRel) {
+        console.log('  DEBUG: Found PARENT relationship in allRelationData');
+      }
+
+      const result = await session.run(
+        `UNWIND $relations AS relationData
+         MATCH (from:Substance {seNSLid: relationData.fromSeNSLid})
+         MATCH (to:Substance {seNSLid: relationData.toSeNSLid})
+         CALL apoc.merge.relationship(from, 'HAS_' + relationData.relationCode, {}, {}, to) YIELD rel
+         RETURN count(rel) as created`,
+        {
+          relations: allRelationData,
+        }
+      );
+      
+      const created = result.records[0]?.get('created')?.toNumber() || 0;
+      console.log(`  Created ${created} substance-substance relationships from ${allRelationData.length} definitions`);
     }
   } finally {
     await session.close();
@@ -40,7 +74,7 @@ export async function mergeNSLSubstances(substances: NSLSubstanceType[], batchSi
 async function mergeNSLSubstancesBatch(
   session: any,
   substances: NSLSubstanceType[]
-): Promise<void> {
+): Promise<Array<{fromSeNSLid: string; toSeNSLid: string; relationCode: string}>> {
   // Prepare substance data
   const substanceData = substances.map(substance => ({
     seNSLid: substance.seNSLid,
@@ -101,12 +135,11 @@ async function mergeNSLSubstancesBatch(
     );
   }
 
-  // Batch merge substance-substance relations
+  // Collect substance-substance relation data (will be processed after all nodes are created)
   const relationData: Array<{
     fromSeNSLid: string;
     toSeNSLid: string;
     relationCode: string;
-    relationCodeSystem: string;
   }> = [];
 
   for (const substance of substances) {
@@ -116,23 +149,12 @@ async function mergeNSLSubstancesBatch(
           fromSeNSLid: substance.seNSLid,
           toSeNSLid: relation.relatedSeNSLid,
           relationCode: relation.substSubstRelation.code,
-          relationCodeSystem: relation.substSubstRelation.codeSystem,
         });
       }
     }
   }
 
-  if (relationData.length > 0) {
-    await session.run(
-      `UNWIND $relations AS relationData
-       MATCH (from:Substance {seNSLid: relationData.fromSeNSLid})
-       MATCH (to:Substance {seNSLid: relationData.toSeNSLid})
-       MERGE (from)-[rel:RELATED_TO {type: relationData.relationCode}]->(to)`,
-      {
-        relations: relationData,
-      }
-    );
-  }
+  return relationData;
 }
 
 /**
