@@ -106,6 +106,7 @@ async function mergeNSLSubstancesBatch(
 
 /**
  * Create indexes for substance nodes (shared between NSL and SSI)
+ * This function creates all indexes needed for both NSL and SSI substance imports
  */
 export async function createSubstanceIndexes(): Promise<void> {
   const session = await getSession();
@@ -114,17 +115,28 @@ export async function createSubstanceIndexes(): Promise<void> {
     console.log('Creating substance indexes...');
     
     // Index for Substance nodes (by seNSLid)
+    // Used in: MERGE (substance:Substance {seNSLid: ...}) and MATCH (substance:Substance {seNSLid: ...})
     await session.run(
       `CREATE INDEX substance_id IF NOT EXISTS
        FOR (s:Substance)
        ON (s.seNSLid)`
     );
     
-    // Composite index for RecommendedName nodes
+    // Composite index for RecommendedName nodes (from NSL)
+    // Used in: MERGE (name:RecommendedName {seNSLid: ..., name: ..., code: ..., codeSystem: ...})
     await session.run(
       `CREATE INDEX recommended_name_composite IF NOT EXISTS
        FOR (rn:RecommendedName)
        ON (rn.seNSLid, rn.name, rn.code, rn.codeSystem)`
+    );
+    
+    // Composite index for SubstanceName nodes (from SSI)
+    // Used in: MERGE (name:SubstanceName {seNSLid: ..., nameTypeTermId: ..., languageCv: ...})
+    // Used in: MATCH (name:SubstanceName {seNSLid: ..., nameTypeTermId: ..., languageCv: ...})
+    await session.run(
+      `CREATE INDEX substance_name_composite IF NOT EXISTS
+       FOR (sn:SubstanceName)
+       ON (sn.seNSLid, sn.nameTypeTermId, sn.languageCv)`
     );
     
     console.log('Substance indexes created successfully');

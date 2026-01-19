@@ -180,7 +180,7 @@ async function mergeSSISubstancesBatch(
     const namesCreateDuration = ((Date.now() - namesCreateStart) / 1000).toFixed(2);
 
     const namesRelStart = Date.now();
-    // Step 2: Create relationships (single query, uses indexes)
+    // Step 2: Create relationships (single pass, uses indexes)
     await session.run(
       `UNWIND $names AS nameData
        MATCH (substance:Substance {seNSLid: nameData.seNSLid})
@@ -205,37 +205,6 @@ async function mergeSSISubstancesBatch(
   // Codes are now stored as a list property on the Substance node, so no separate code processing needed
 }
 
-/**
- * Create indexes for substance nodes (shared between NSL and SSI)
- */
-export async function createSubstanceIndexes(): Promise<void> {
-  const session = await getSession();
-  
-  try {
-    console.log('Creating substance indexes...');
-    
-    // Index for Substance nodes (by seNSLid)
-    await session.run(
-      `CREATE INDEX substance_id IF NOT EXISTS
-       FOR (s:Substance)
-       ON (s.seNSLid)`
-    );
-    
-    // Composite index for SubstanceName nodes
-    // Must match the MERGE criteria: seNSLid, nameTypeTermId, languageCv (name is NOT in MERGE)
-    await session.run(
-      `CREATE INDEX substance_name_composite IF NOT EXISTS
-       FOR (sn:SubstanceName)
-       ON (sn.seNSLid, sn.nameTypeTermId, sn.languageCv)`
-    );
-    
-    // Note: SubstanceCode nodes are no longer created - codes are stored as a list property on Substance
-    
-    console.log('Substance indexes created successfully');
-  } finally {
-    await session.close();
-  }
-}
 
 /**
  * Delete all SSI substance data imported from SEnsl_ssi.xml
