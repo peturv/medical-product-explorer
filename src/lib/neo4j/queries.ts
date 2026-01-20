@@ -1,4 +1,4 @@
-import { getSession } from './neo4j';
+import { getSession } from './index';
 import { MedicalSubstance, MedicalProduct } from '@/types';
 
 // Create or update a medical substance

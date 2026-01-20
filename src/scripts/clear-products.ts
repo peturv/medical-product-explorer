@@ -2,9 +2,9 @@ import { config } from 'dotenv';
 import { resolve } from 'path';
 config({ path: resolve(process.cwd(), '.env.local') });
 
-import { deleteAllProducts } from '@/lib/neo4j-products';
+import { deleteAllProducts } from '@/lib/neo4j/products';
 import { closeDriver } from '@/lib/neo4j';
-import { logger } from '@/lib/logger';
+import { logger } from '@/config/logger';
 
 async function main() {
   try {

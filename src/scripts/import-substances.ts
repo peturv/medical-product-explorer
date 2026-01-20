@@ -10,12 +10,12 @@ import { resolve } from 'path';
 // Load .env.local file
 config({ path: resolve(process.cwd(), '.env.local') });
 
-import { readSEnslOtherFromDataSources } from '@/lib/xml-parser-substances';
-import { readSEnslSsiFromDataSources } from '@/lib/xml-parser-ssi';
-import { mergeNSLSubstances, createSubstanceIndexes } from '@/lib/neo4j-substances';
-import { mergeSSISubstances } from '@/lib/neo4j-ssi-substances';
+import { readSEnslOtherFromDataSources } from '@/lib/xml-parser/substances';
+import { readSEnslSsiFromDataSources } from '@/lib/xml-parser/ssi';
+import { mergeNSLSubstances, createSubstanceIndexes } from '@/lib/neo4j/substances';
+import { mergeSSISubstances } from '@/lib/neo4j/ssi-substances';
 import { closeDriver } from '@/lib/neo4j';
-import { logger } from '@/lib/logger';
+import { logger } from '@/config/logger';
 
 async function main() {
   const startTime = Date.now();

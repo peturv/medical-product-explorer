@@ -6,15 +6,15 @@ import {
   readInterchangeSubstanceGroupsFromDataSources,
   readInterchangePharmformGroupsFromDataSources,
   readInterchangeStrengthGroupsFromDataSources,
-} from '@/lib/xml-parser-interchange';
+} from '@/lib/xml-parser/interchange';
 import {
   mergeInterchangeSubstanceGroups,
   mergeInterchangePharmformGroups,
   mergeInterchangeStrengthGroups,
   createInterchangeIndexes,
-} from '@/lib/neo4j-interchange';
+} from '@/lib/neo4j/interchange';
 import { closeDriver } from '@/lib/neo4j';
-import { logger } from '@/lib/logger';
+import { logger } from '@/config/logger';
 
 async function main() {
   const startTime = Date.now();

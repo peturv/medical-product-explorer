@@ -1,13 +1,13 @@
 import { config } from 'dotenv';
 import { resolve } from 'path';
 config({ path: resolve(process.cwd(), '.env.local') });
-import { getConcurrencyLimit, getFileImportLimit } from '@/lib/batch-config';
+import { getConcurrencyLimit, getFileImportLimit } from '@/config/batch-config';
 
-import { getProductFiles, readProductFromDataSources } from '@/lib/xml-parser-products';
-import { mergeProducts, createProductIndexes } from '@/lib/neo4j-products';
+import { getProductFiles, readProductFromDataSources } from '@/lib/xml-parser/products';
+import { mergeProducts, createProductIndexes } from '@/lib/neo4j/products';
 import { closeDriver } from '@/lib/neo4j';
-import { logger } from '@/lib/logger';
-import { MedProd } from '@/types/npl-product';
+import { logger } from '@/config/logger';
+import { MedProd } from '@/types/xsd';
 
 async function main() {
   const startTime = Date.now();

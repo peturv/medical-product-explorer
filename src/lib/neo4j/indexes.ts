@@ -2,7 +2,7 @@
  * Neo4j index management for code systems
  */
 
-import { getSession } from './neo4j';
+import { getSession } from './index';
 
 /**
  * Create all necessary indexes for code system imports

@@ -3,10 +3,10 @@
  */
 
 import { XMLParser } from 'fast-xml-parser';
-import { CommonLexicon } from '@/types/npl-lexicon';
+import { CommonLexicon } from '@/types/xsd';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { baseParserConfig } from './xml-parser-config';
+import { baseParserConfig } from '@/config/xml-parser-config';
 
 const parser = new XMLParser(baseParserConfig);
 

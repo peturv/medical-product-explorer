@@ -2,11 +2,11 @@
  * Neo4j functions for merging code systems
  */
 
-import { getSession } from './neo4j';
-import { createCodeSystemIndexes } from './neo4j-indexes';
-import { CodeSystemType, ConceptType, DesignationType } from '@/types/sensl-codesystem';
-import { getBatchSize } from './batch-config';
-import { logger } from './logger';
+import { getSession } from './index';
+import { createCodeSystemIndexes } from './indexes';
+import { CodeSystemType, ConceptType, DesignationType } from '@/types/xsd';
+import { getBatchSize } from '@/config/batch-config';
+import { logger } from '@/config/logger';
 
 /**
  * Merge a code system into Neo4j

@@ -2,20 +2,20 @@ import { config } from 'dotenv';
 import { resolve } from 'path';
 config({ path: resolve(process.cwd(), '.env.local') });
 
-import { getLexiconFiles, readLexiconFromDataSources, parseXmlAndDetectRoot } from '@/lib/xml-parser-lexicon';
-import { mergeLexicons, createLexiconIndexes } from '@/lib/neo4j-lexicon';
-import { parseInterchangeFromFile } from '@/lib/xml-parser-interchange';
+import { getLexiconFiles, readLexiconFromDataSources, parseXmlAndDetectRoot } from '@/lib/xml-parser/lexicon';
+import { mergeLexicons, createLexiconIndexes } from '@/lib/neo4j/lexicon';
+import { parseInterchangeFromFile } from '@/lib/xml-parser/interchange';
 import {
   mergeInterchangeSubstanceGroups,
   mergeInterchangePharmformGroups,
   mergeInterchangeStrengthGroups,
   createInterchangeIndexes,
-} from '@/lib/neo4j-interchange';
-import { parseOrganizationsFromFile } from '@/lib/xml-parser-organization';
-import { mergeOrganizations, createOrganizationIndexes } from '@/lib/neo4j-organization';
+} from '@/lib/neo4j/interchange';
+import { parseOrganizationsFromFile } from '@/lib/xml-parser/organization';
+import { mergeOrganizations, createOrganizationIndexes } from '@/lib/neo4j/organization';
 import { closeDriver } from '@/lib/neo4j';
-import { logger } from '@/lib/logger';
-import { CommonLexicon } from '@/types/npl-lexicon';
+import { logger } from '@/config/logger';
+import { CommonLexicon } from '@/types/xsd';
 import { join } from 'path';
 
 async function main() {

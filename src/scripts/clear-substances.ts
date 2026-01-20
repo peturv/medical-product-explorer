@@ -12,7 +12,7 @@ import { resolve } from 'path';
 // Load .env.local file
 config({ path: resolve(process.cwd(), '.env.local') });
 
-import { deleteAllSubstances } from '@/lib/neo4j-substances';
+import { deleteAllSubstances } from '@/lib/neo4j/substances';
 import { closeDriver } from '@/lib/neo4j';
 
 async function main() {

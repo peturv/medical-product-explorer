@@ -3,10 +3,10 @@
  */
 
 import { XMLParser } from 'fast-xml-parser';
-import { SEnslSsiEnvelope, Substance, SubstanceCommon, NameType, CodeType, VersionType, CvType } from '@/types/sensl-ssi';
+import { SEnslSsiEnvelope, Substance, SubstanceCommon, NameType, CodeType, VersionType, CvType } from '@/types/xsd';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { baseParserConfig } from './xml-parser-config';
+import { baseParserConfig } from '@/config/xml-parser-config';
 
 const parser = new XMLParser(baseParserConfig);
 

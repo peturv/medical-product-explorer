@@ -3,10 +3,10 @@
  */
 
 import { XMLParser } from 'fast-xml-parser';
-import { CodeSystemType, ConceptType, DesignationType } from '@/types/sensl-codesystem';
+import { CodeSystemType, ConceptType, DesignationType } from '@/types/xsd';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { baseParserConfig } from './xml-parser-config';
+import { baseParserConfig } from '@/config/xml-parser-config';
 
 const parser = new XMLParser(baseParserConfig);
 

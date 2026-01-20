@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getGraphData } from '@/lib/neo4j-queries';
+import { getGraphData } from '@/lib/neo4j/queries';
 
 export async function GET(request: NextRequest) {
   try {

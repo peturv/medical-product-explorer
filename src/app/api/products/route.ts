@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { upsertProduct } from '@/lib/neo4j-queries';
+import { upsertProduct } from '@/lib/neo4j/queries';
 import { MedicalProduct } from '@/types';
 
 export async function POST(request: NextRequest) {

@@ -7,10 +7,10 @@ import {
   InterchangeSubstanceGroups,
   InterchangePharmformGroups,
   InterchangeStrengthGroups,
-} from '@/types/npl-interchange';
+} from '@/types/xsd';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { baseParserConfig } from './xml-parser-config';
+import { baseParserConfig } from '@/config/xml-parser-config';
 
 const parser = new XMLParser(baseParserConfig);
 

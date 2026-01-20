@@ -2,11 +2,11 @@
  * Main type exports for SEnsl schemas
  */
 
-// Re-export all types from individual schema files
-export * from './envelope';
-export * from './sensl-ssi';
-export * from './sensl-other';
-export * from './sensl-codesystem';
+// Re-export all types from XSD schema files
+export * from './xsd/envelope';
+export * from './xsd/sensl-ssi';
+export * from './xsd/sensl-other';
+export * from './xsd/sensl-codesystem';
 
 // Legacy types (keeping for backward compatibility with existing code)
 export interface MedicalSubstance {

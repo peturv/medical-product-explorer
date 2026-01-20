@@ -2,14 +2,14 @@
  * Neo4j functions for merging NPL interchange groups
  */
 
-import { getSession } from './neo4j';
+import { getSession } from './index';
 import {
   InterchangeSubstanceGroups,
   InterchangePharmformGroups,
   InterchangeStrengthGroups,
-} from '@/types/npl-interchange';
-import { logger } from './logger';
-import { getBatchSize } from './batch-config';
+} from '@/types/xsd';
+import { logger } from '@/config/logger';
+import { getBatchSize } from '@/config/batch-config';
 
 /**
  * Create indexes for interchange group nodes

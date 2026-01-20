@@ -2,10 +2,10 @@
  * Neo4j functions for merging NPL lexicons
  */
 
-import { getSession } from './neo4j';
-import { CommonLexicon, CommonTerm } from '@/types/npl-lexicon';
-import { logger } from './logger';
-import { getBatchSize } from './batch-config';
+import { getSession } from './index';
+import { CommonLexicon, CommonTerm, MpaId } from '@/types/xsd';
+import { logger } from '@/config/logger';
+import { getBatchSize } from '@/config/batch-config';
 
 /**
  * Create indexes for lexicon-related nodes
@@ -86,7 +86,7 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
     const mpaIdAttrs: any = {};
 
     if (typeof term.mpaId === 'string') {
-      mpaIdText = term.mpaId.trim();
+      mpaIdText = String(term.mpaId).trim();
     } else if (typeof term.mpaId === 'number') {
       // Parser may convert "001" to number 1, preserve leading zeros by reading from XML
       // For now, convert to string - we'll need to preserve original format
@@ -97,9 +97,9 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
         mpaIdText = String(term.mpaId['#text']).trim();
       } else {
         // If no #text, try to get the value directly (might be stored as a property)
-        const keys = Object.keys(term.mpaId).filter(k => !k.startsWith('@_'));
+        const keys = Object.keys(term.mpaId).filter(k => !k.startsWith('@_')) as (keyof MpaId)[];
         if (keys.length > 0) {
-          mpaIdText = String(term.mpaId[keys[0]]).trim();
+          mpaIdText = String(term.mpaId[keys[0] as keyof MpaId]).trim();
         }
       }
       
@@ -137,7 +137,7 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
       if (!tn) continue;
       
       // Check both xml:lang and lang (parser might remove namespace prefix)
-      const lang = tn['@_xml:lang'] || tn['@_lang'] || '';
+      const lang = tn['@_xml:lang'] || '';
       const value = tn['@_v'] || '';
       
       if (lang === 'en') {
@@ -151,7 +151,7 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
       if (!sn) continue;
       
       // Check both xml:lang and lang (parser might remove namespace prefix)
-      const lang = sn['@_xml:lang'] || sn['@_lang'] || '';
+      const lang = sn['@_xml:lang'] || '';
       const value = sn['@_v'] || '';
       
       if (lang === 'en') {

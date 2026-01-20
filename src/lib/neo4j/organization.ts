@@ -2,10 +2,10 @@
  * Neo4j functions for merging NPL organizations
  */
 
-import { getSession } from './neo4j';
-import { Organizations } from '@/types/npl-organization';
-import { logger } from './logger';
-import { getBatchSize } from './batch-config';
+import { getSession } from './index';
+import { NplOrganizations } from '@/types/xsd';
+import { logger } from '@/config/logger';
+import { getBatchSize } from '@/config/batch-config';
 
 /**
  * Create indexes for organization nodes
@@ -28,7 +28,7 @@ export async function createOrganizationIndexes(): Promise<void> {
  * Merge organizations into Neo4j
  * Flattens organization elements into single nodes with all attributes and address fields as properties
  */
-export async function mergeOrganizations(data: Organizations): Promise<void> {
+export async function mergeOrganizations(data: NplOrganizations): Promise<void> {
   const session = await getSession();
   const batchSize = getBatchSize();
   
