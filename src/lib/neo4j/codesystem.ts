@@ -85,8 +85,7 @@ async function mergeConceptsBatch(
       `UNWIND $concepts AS conceptData
        MERGE (concept:Concept {code: conceptData.code, codeSystem: $codeSystemName})
        SET concept.fromDate = conceptData.fromDate,
-           concept.throughDate = conceptData.throughDate,
-           concept.updatedAt = datetime()`,
+           concept.throughDate = conceptData.throughDate`,
       {
         codeSystemName,
         concepts: conceptData,
@@ -113,8 +112,7 @@ async function mergeConceptsBatch(
        UNWIND $concepts AS conceptData
        MERGE (concept:Concept {code: conceptData.code, codeSystem: $codeSystemName})
        SET concept.fromDate = conceptData.fromDate,
-           concept.throughDate = conceptData.throughDate,
-           concept.updatedAt = datetime()
+           concept.throughDate = conceptData.throughDate
        MERGE (cs)-[:HAS_CONCEPT]->(concept)
        RETURN concept.code as code`,
       {

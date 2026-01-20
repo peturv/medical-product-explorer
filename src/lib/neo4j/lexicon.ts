@@ -167,12 +167,16 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
   });
 
   // Create concepts and designations
-  // First, create all concepts
+  // First, create all concepts with their properties and relationships
   await session.run(
     `UNWIND $concepts AS conceptData
      MATCH (cs:CodeSystem {name: conceptData.codeSystemName})
      MERGE (concept:Concept {code: conceptData.code, codeSystem: conceptData.codeSystemName})
-     SET concept.updatedAt = datetime()`,
+     SET concept.status = conceptData.status,
+         concept.edqmId = conceptData.edqmId,
+         concept.ehmId = conceptData.ehmId,
+         concept.emaId = conceptData.emaId
+     MERGE (cs)-[:HAS_CONCEPT]->(concept)`,
     { concepts: termData }
   );
 
@@ -209,8 +213,7 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
          use: designationData.use
        })
        SET designation.updatedAt = datetime()
-       MERGE (concept)-[:HAS_DESIGNATION]->(designation)
-       MERGE (cs:CodeSystem {name: designationData.codeSystemName})-[:HAS_CONCEPT]->(concept)`,
+       MERGE (concept)-[:HAS_DESIGNATION]->(designation)`,
       { designations: designationData }
     );
   }
