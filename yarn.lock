@@ -899,6 +899,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@smile-cdr/fhirts@npm:^2.3.0":
+  version: 2.3.0
+  resolution: "@smile-cdr/fhirts@npm:2.3.0"
+  checksum: 10c0/ab35a674cd24c955c6958b239fd8bb4b003b3515ac1f7abdd388906dfa7874bf28013af270e1c4a039a6cd54b853cc804b23d17861ddff6df96225b65ac02fb4
+  languageName: node
+  linkType: hard
+
 "@swc/helpers@npm:0.5.15":
   version: 0.5.15
   resolution: "@swc/helpers@npm:0.5.15"
@@ -3362,6 +3369,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "medical-substances-graph@workspace:."
   dependencies:
+    "@smile-cdr/fhirts": "npm:^2.3.0"
     "@types/node": "npm:^22.0.0"
     "@types/react": "npm:^19.2.8"
     "@types/react-dom": "npm:^19.2.3"
