@@ -19,8 +19,6 @@ interface RawSubstanceName {
 
 interface SubstanceData {
   seNSLid: string;
-//  substanceClassificationCv: string | null;
-//  substanceClassificationTermId: string | null;
   codes: string[];
   effectiveDate: string | null;
   referenceComment: string | null;
@@ -127,8 +125,6 @@ const mapSubstanceData = (substance: Substance): SubstanceData | undefined => {
 
   return {
     seNSLid: seNSLid,
-//    substanceClassificationCv: common.substanceClassificationCv?.value || null,
-//    substanceClassificationTermId: common.substanceClassificationCv?.termId || null,
     codes: mapSubstanceCodes(substance),
     effectiveDate: common.versions.version?.[0]?.effectiveDate || null,
     referenceComment: common.referenceInformation?.comment || null,
