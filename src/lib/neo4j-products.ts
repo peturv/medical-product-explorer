@@ -180,10 +180,12 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
       return pharmProducts.map(pp => ({
         nplid: product.nplid,
         id: pp['@_id'],
+        compRefQuantityMpaId: pp['comp-ref-quantity-lx']?.['@_v'] ? String(pp['comp-ref-quantity-lx']['@_v']) : null,
       }));
     });
 
     if (pharmProductData.length > 0) {
+      // First create pharmaceutical products
       await session.run(
         `UNWIND $pharmProducts AS ppData
          MATCH (product:Product {nplid: ppData.nplid})
@@ -192,6 +194,23 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
          MERGE (product)-[:HAS_PHARMACEUTICAL_PRODUCT]->(pp)`,
         { pharmProducts: pharmProductData }
       );
+
+      // Update with unit property from comp-ref-quantity-lx lexicon
+      const pharmProductsWithUnit = pharmProductData.filter(pp => pp.compRefQuantityMpaId);
+      if (pharmProductsWithUnit.length > 0) {
+        for (let i = 0; i < pharmProductsWithUnit.length; i += batchSize) {
+          const batch = pharmProductsWithUnit.slice(i, i + batchSize);
+          
+          await session.run(
+            `UNWIND $pharmProducts AS ppData
+             MATCH (pp:PharmaceuticalProduct {id: ppData.id})
+             OPTIONAL MATCH (unitTerm:Term {id: ppData.compRefQuantityMpaId, lexiconName: 'comp-ref-quantity-lx'})
+             SET pp.unit = COALESCE(unitTerm.en_short, ''),
+                 pp.updatedAt = datetime()`,
+            { pharmProducts: batch }
+          );
+        }
+      }
     }
 
     // Create ingredient relationships to substances with dynamic relationship types

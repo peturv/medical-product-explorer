@@ -1,6 +1,7 @@
 import { config } from 'dotenv';
 import { resolve } from 'path';
 config({ path: resolve(process.cwd(), '.env.local') });
+import { getConcurrencyLimit, getFileImportLimit } from '@/lib/batch-config';
 
 import { getProductFiles, readProductFromDataSources } from '@/lib/xml-parser-products';
 import { mergeProducts, createProductIndexes } from '@/lib/neo4j-products';
@@ -8,11 +9,10 @@ import { closeDriver } from '@/lib/neo4j';
 import { logger } from '@/lib/logger';
 import { MedProd } from '@/types/npl-product';
 
-// Process files with concurrency limit of 10
-const concurrencyLimit = 10;
-
 async function main() {
   const startTime = Date.now();
+  const importLimit = getFileImportLimit();
+  const concurrencyLimit = getConcurrencyLimit();
   try {
     logger.log('Starting import of product files...\n');
     
@@ -21,9 +21,13 @@ async function main() {
     
     // Get all product files and limit to first 100 for testing
     const allFiles = getProductFiles();
-    const filesToImport = allFiles.slice(0, 10000);
+    const filesToImport = !!importLimit ? allFiles.slice(0, importLimit) : allFiles;
     
-    logger.log(`Found ${allFiles.length} product files, importing first ${filesToImport.length}...\n`);
+    if(!!importLimit) {
+      logger.log(`Found ${allFiles.length} product files, importing first ${filesToImport.length}...\n`);
+    } else {
+      logger.log(`Importing ${filesToImport.length} product files...\n`);
+    }
     
     logger.log('Reading product files...');
     const readStartTime = Date.now();
