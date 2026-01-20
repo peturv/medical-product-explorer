@@ -4,7 +4,8 @@ config({ path: resolve(process.cwd(), '.env.local') });
 import { getConcurrencyLimit, getFileImportLimit } from '@/config/batch-config';
 
 import { getProductFiles, readProductFromDataSources } from '@/lib/xml-parser/products';
-import { mergeProducts, createProductIndexes } from '@/lib/neo4j/products';
+import { mergeProducts } from '@/lib/neo4j/products';
+import { createProductIndexes } from '@/lib/neo4j/indexes';
 import { closeDriver } from '@/lib/neo4j';
 import { logger } from '@/config/logger';
 import { MedProd } from '@/types/xsd';

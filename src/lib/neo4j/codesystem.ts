@@ -3,8 +3,7 @@
  */
 
 import { getSession } from './index';
-import { createCodeSystemIndexes } from './indexes';
-import { CodeSystemType, ConceptType, DesignationType } from '@/types/xsd';
+import { CodeSystemType, ConceptType } from '@/types/xsd';
 import { getBatchSize } from '@/config/batch-config';
 import { logger } from '@/config/logger';
 
@@ -16,18 +15,15 @@ import { logger } from '@/config/logger';
  * - Designation nodes for each designation
  * - Relationships between them
  * 
+ * Note: Indexes should be created before calling this function using createCodeSystemIndexes()
+ * 
  * @param codeSystem The code system to merge
- * @param ensureIndexes Whether to ensure indexes exist before importing (default: true)
  */
-export async function mergeCodeSystem(codeSystem: CodeSystemType, ensureIndexes: boolean = true): Promise<void> {
+export async function mergeCodeSystem(codeSystem: CodeSystemType): Promise<void> {
   const batchSize = getBatchSize();
   const session = await getSession();
   
   try {
-    // Ensure indexes exist before importing (only on first call)
-    if (ensureIndexes) {
-      await createCodeSystemIndexes();
-    }
     
     // Merge the root code system node using the name attribute as the identifier
     await session.run(
@@ -155,12 +151,9 @@ async function mergeConceptsBatch(
       `UNWIND $designations AS designationData
        MATCH (concept:Concept {code: designationData.conceptCode, codeSystem: $codeSystemName})
        MERGE (designation:Designation {
-         conceptCode: designationData.conceptCode,
-         codeSystem: $codeSystemName,
          value: designationData.value,
          language: designationData.language
        })
-       SET designation.updatedAt = datetime()
        MERGE (concept)-[:HAS_DESIGNATION]->(designation)`,
       {
         codeSystemName,
@@ -239,35 +232,6 @@ function getATCParentCode(code: string): string | null {
   
   // If no match, it's likely a root level code
   return null;
-}
-
-/**
- * Merge a designation into Neo4j
- */
-async function mergeDesignation(
-  session: any,
-  codeSystemName: string,
-  conceptCode: string,
-  designation: DesignationType
-): Promise<void> {
-  await session.run(
-    `MATCH (concept:Concept {code: $conceptCode, codeSystem: $codeSystemName})
-     MERGE (designation:Designation {
-       conceptCode: $conceptCode,
-       codeSystem: $codeSystemName,
-       value: $value,
-       language: $language
-     })
-     SET designation.updatedAt = datetime()
-     MERGE (concept)-[:HAS_DESIGNATION]->(designation)
-     RETURN designation`,
-    {
-      codeSystemName,
-      conceptCode: String(conceptCode), // Explicitly convert to string
-      language: designation.language,
-      value: designation.value,
-    }
-  );
 }
 
 /**

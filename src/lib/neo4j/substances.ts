@@ -151,83 +151,17 @@ async function mergeNSLSubstancesBatch(
 }
 
 /**
- * Create indexes for substance nodes (shared between NSL and SSI)
- * This function creates all indexes needed for both NSL and SSI substance imports
- */
-export async function createSubstanceIndexes(): Promise<void> {
-  const session = await getSession();
-  
-  try {
-    logger.log('Creating substance indexes...');
-    
-    // Index for Substance nodes (by seNSLid)
-    // Used in: MERGE (substance:Substance {seNSLid: ...}) and MATCH (substance:Substance {seNSLid: ...})
-    await session.run(
-      `CREATE INDEX substance_id IF NOT EXISTS
-       FOR (s:Substance)
-       ON (s.seNSLid)`
-    );
-    
-    // Composite index for RecommendedName nodes (from NSL)
-    // Used in: MERGE (name:RecommendedName {seNSLid: ..., name: ..., code: ..., codeSystem: ...})
-    await session.run(
-      `CREATE INDEX recommended_name_composite IF NOT EXISTS
-       FOR (rn:RecommendedName)
-       ON (rn.seNSLid, rn.name, rn.code, rn.codeSystem)`
-    );
-    
-    // Composite index for SubstanceName nodes (from SSI)
-    // Used in: MERGE (name:SubstanceName {seNSLid: ..., nameTypeTermId: ..., languageCv: ...})
-    // Used in: MATCH (name:SubstanceName {seNSLid: ..., nameTypeTermId: ..., languageCv: ...})
-    await session.run(
-      `CREATE INDEX substance_name_composite IF NOT EXISTS
-       FOR (sn:SubstanceName)
-       ON (sn.seNSLid, sn.nameTypeTermId, sn.languageCv)`
-    );
-    
-    logger.log('Substance indexes created successfully');
-  } finally {
-    await session.close();
-  }
-}
-
-/**
  * Delete all substance data (from both NSL and SSI sources)
  * This includes:
  * - Substance nodes (unified from both sources)
  * - RecommendedName nodes (from NSL)
  * - SubstanceName nodes (from SSI)
- * - SubstanceCode nodes (from SSI)
- * - Legacy SubstanceVersion nodes (if any)
  */
 export async function deleteAllSubstances(): Promise<void> {
   const session = await getSession();
   
   try {
     logger.log('Deleting all substance data...');
-    
-    // Cleanup legacy SubstanceVersion nodes (no longer created, but may exist from earlier imports)
-    const versionResult = await session.run(
-      `MATCH (sv:SubstanceVersion)
-       DETACH DELETE sv
-       RETURN count(sv) as deletedVersions`
-    );
-    const deletedVersions = versionResult.records[0]?.get('deletedVersions') || 0;
-    if (deletedVersions > 0) {
-      logger.log(`  Deleted ${deletedVersions} legacy SubstanceVersion nodes`);
-    }
-    
-    // Note: SubstanceCode nodes are no longer created - codes are stored as a list property on Substance
-    // Cleanup any legacy SubstanceCode nodes that may exist from earlier imports
-    const codeResult = await session.run(
-      `MATCH (sc:SubstanceCode)
-       DETACH DELETE sc
-       RETURN count(sc) as deletedCodes`
-    );
-    const deletedCodes = codeResult.records[0]?.get('deletedCodes') || 0;
-    if (deletedCodes > 0) {
-      logger.log(`  Deleted ${deletedCodes} legacy SubstanceCode nodes`);
-    }
     
     // Delete SubstanceName nodes and their relationships (from SSI)
     const nameResult = await session.run(

@@ -8,24 +8,8 @@ import { logger } from '@/config/logger';
 import { getBatchSize } from '@/config/batch-config';
 
 /**
- * Create indexes for organization nodes
- */
-export async function createOrganizationIndexes(): Promise<void> {
-  const session = await getSession();
-  try {
-    logger.log('Creating indexes for organizations...');
-    
-    await session.run('CREATE INDEX organization_id IF NOT EXISTS FOR (o:Organization) ON (o.id)');
-    await session.run('CREATE INDEX organization_country IF NOT EXISTS FOR (o:Organization) ON (o.country)');
-    
-    logger.log('Organization indexes created successfully');
-  } finally {
-    await session.close();
-  }
-}
-
-/**
  * Merge organizations into Neo4j
+ * Note: Indexes should be created before calling this function using createOrganizationIndexes()
  * Flattens organization elements into single nodes with all attributes and address fields as properties
  */
 export async function mergeOrganizations(data: NplOrganizations): Promise<void> {
@@ -99,13 +83,13 @@ export async function mergeOrganizations(data: NplOrganizations): Promise<void> 
       logger.log(`  Processed ${processed}/${organizations.length} organizations...`);
     }
     
-    // Create relationships to country-lx terms
-    logger.log('Creating relationships to country-lx terms...');
+    // Create relationships to country-lx concepts (lexicons are now CodeSystems with Concepts)
+    logger.log('Creating relationships to country-lx concepts...');
     const relationshipResult = await session.run(
       `MATCH (org:Organization)
        WHERE org.country IS NOT NULL
-       MATCH (term:Term {id: org.country, lexiconName: 'country-lx'})
-       MERGE (org)-[:HAS_COUNTRY]->(term)
+       MATCH (concept:Concept {code: org.country, codeSystem: 'country-lx'})
+       MERGE (org)-[:HAS_COUNTRY]->(concept)
        RETURN count(*) as created`
     );
     const relationshipCount = relationshipResult.records[0]?.get('created')?.toNumber() || 0;

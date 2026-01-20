@@ -174,29 +174,6 @@ export async function deleteSSISubstances(): Promise<void> {
   try {
     logger.log('Deleting SSI substance data...');
     
-    // Cleanup legacy SubstanceVersion nodes (no longer created, but may exist from earlier imports)
-    const versionResult = await session.run(
-      `MATCH (sv:SubstanceVersion)
-       DETACH DELETE sv
-       RETURN count(sv) as deletedVersions`
-    );
-    const deletedVersions = versionResult.records[0]?.get('deletedVersions') || 0;
-    if (deletedVersions > 0) {
-      logger.log(`  Deleted ${deletedVersions} legacy SubstanceVersion nodes`);
-    }
-
-    // Note: SubstanceCode nodes are no longer created - codes are stored as a list property on Substance
-    // Cleanup any legacy SubstanceCode nodes that may exist from earlier imports
-    const codeResult = await session.run(
-      `MATCH (sc:SubstanceCode)
-       DETACH DELETE sc
-       RETURN count(sc) as deletedCodes`
-    );
-    const deletedCodes = codeResult.records[0]?.get('deletedCodes') || 0;
-    if (deletedCodes > 0) {
-      logger.log(`  Deleted ${deletedCodes} legacy SubstanceCode nodes`);
-    }
-    
     // Delete SubstanceName nodes and their relationships
     const nameResult = await session.run(
       `MATCH (sn:SubstanceName)

@@ -8,26 +8,8 @@ import { logger } from '@/config/logger';
 import { getBatchSize } from '@/config/batch-config';
 
 /**
- * Create indexes for product-related nodes
- */
-export async function createProductIndexes(): Promise<void> {
-  const session = await getSession();
-  try {
-    logger.log('Creating indexes for products...');
-    
-    await session.run('CREATE INDEX product_nplid IF NOT EXISTS FOR (p:Product) ON (p.nplid)');
-    await session.run('CREATE INDEX package_nplpackid IF NOT EXISTS FOR (p:Package) ON (p.nplpackid)');
-    await session.run('CREATE INDEX pharmaceutical_product_id IF NOT EXISTS FOR (pp:PharmaceuticalProduct) ON (pp.id)');
-    await session.run('CREATE INDEX pack_condition_id IF NOT EXISTS FOR (pc:PackCondition) ON (pc.id)');
-    
-    logger.log('Product indexes created successfully');
-  } finally {
-    await session.close();
-  }
-}
-
-/**
  * Merge NPL products into Neo4j
+ * Note: Indexes should be created before calling this function using createProductIndexes()
  * 
  * @param products Array of products to merge
  */
@@ -204,8 +186,9 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
           await session.run(
             `UNWIND $pharmProducts AS ppData
              MATCH (pp:PharmaceuticalProduct {id: ppData.id})
-             OPTIONAL MATCH (unitTerm:Term {id: ppData.compRefQuantityMpaId, lexiconName: 'comp-ref-quantity-lx'})
-             SET pp.unit = COALESCE(unitTerm.en_short, ''),
+             OPTIONAL MATCH (unitConcept:Concept {code: ppData.compRefQuantityMpaId, codeSystem: 'comp-ref-quantity-lx'})-[:HAS_DESIGNATION]->(unitDesignation:Designation)
+             WHERE unitDesignation.use = 'https://heybaberiba.com/designation-use#short-name' AND unitDesignation.language = 'en'
+             SET pp.unit = COALESCE(unitDesignation.value, ''),
                  pp.updatedAt = datetime()`,
             { pharmProducts: batch }
           );
@@ -222,10 +205,13 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
           `UNWIND $ingredients AS ingData
            MATCH (pp:PharmaceuticalProduct {id: ingData.pharmaceuticalProductId})
            MATCH (substance:Substance {seNSLid: ingData.substanceId})
-           OPTIONAL MATCH (roleTerm:Term {id: ingData.ingredientRoleMpaId, lexiconName: 'ingredient-role-lx'})
-           OPTIONAL MATCH (quantityUnitTerm:Term {id: ingData.quantityUnitMpaId, lexiconName: 'quantity-unit-lx'})
-           OPTIONAL MATCH (quantityUnitAltTerm:Term {id: ingData.quantityUnitAltMpaId, lexiconName: 'quantity-unit-alt-lx'})
-           WITH pp, substance, ingData, roleTerm, quantityUnitTerm, quantityUnitAltTerm,
+           OPTIONAL MATCH (roleConcept:Concept {code: ingData.ingredientRoleMpaId, codeSystem: 'ingredient-role-lx'})-[:HAS_DESIGNATION]->(roleDesignation:Designation)
+           WHERE roleDesignation.use = 'https://heybaberiba.com/designation-use#short-name' AND roleDesignation.language = 'en'
+           OPTIONAL MATCH (quantityUnitConcept:Concept {code: ingData.quantityUnitMpaId, codeSystem: 'quantity-unit-lx'})-[:HAS_DESIGNATION]->(quantityUnitDesignation:Designation)
+           WHERE quantityUnitDesignation.use = 'https://heybaberiba.com/designation-use#short-name' AND quantityUnitDesignation.language = 'en'
+           OPTIONAL MATCH (quantityUnitAltConcept:Concept {code: ingData.quantityUnitAltMpaId, codeSystem: 'quantity-unit-alt-lx'})-[:HAS_DESIGNATION]->(quantityUnitAltDesignation:Designation)
+           WHERE quantityUnitAltDesignation.use = 'https://heybaberiba.com/designation-use#short-name' AND quantityUnitAltDesignation.language = 'en'
+           WITH pp, substance, ingData, roleDesignation, quantityUnitDesignation, quantityUnitAltDesignation,
                 'HAS_' + ingData.ingredientRoleMpaId + '_INGREDIENT' AS relType
            CALL apoc.merge.relationship(
              pp,
@@ -234,9 +220,9 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
              {
                ingredientId: ingData.ingredientId,
                quantity: ingData.quantity,
-               role: COALESCE(roleTerm.en_short, ''),
-               quantityUnit: COALESCE(quantityUnitTerm.en_short, ''),
-               quantityUnitAlt: COALESCE(quantityUnitAltTerm.en_short, '')
+               role: COALESCE(roleDesignation.value, ''),
+               quantityUnit: COALESCE(quantityUnitDesignation.value, ''),
+               quantityUnitAlt: COALESCE(quantityUnitAltDesignation.value, '')
              },
              substance,
              {}
@@ -364,32 +350,35 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
       for (let i = 0; i < packConditionData.length; i += batchSize) {
         const batch = packConditionData.slice(i, i + batchSize);
         
-        // Create PackCondition nodes with relationships to Package, PharmaceuticalProduct, and lexicon Terms
+        // Create PackCondition nodes with relationships to Package, PharmaceuticalProduct, and lexicon Concepts
         await session.run(
           `UNWIND $packConditions AS pcData
            MATCH (pkg:Package {nplpackid: pcData.nplpackid})
            OPTIONAL MATCH (pp:PharmaceuticalProduct {id: pcData.pharmaceuticalProductId})
-           OPTIONAL MATCH (packConditionTerm:Term {id: pcData.packConditionMpaId, lexiconName: 'pack-condition-lx'})
-           OPTIONAL MATCH (shelfLifeUnitTerm:Term {id: pcData.shelfLifeUnitMpaId, lexiconName: 'shelf-life-unit-lx'})
-           OPTIONAL MATCH (storageTempTerm:Term {id: pcData.storageTempMpaId, lexiconName: 'storage-temp-lx'})
+           OPTIONAL MATCH (packConditionConcept:Concept {code: pcData.packConditionMpaId, codeSystem: 'pack-condition-lx'})-[:HAS_DESIGNATION]->(packConditionDesignation:Designation)
+           WHERE packConditionDesignation.use = 'https://heybaberiba.com/designation-use#short-name' AND packConditionDesignation.language = 'en'
+           OPTIONAL MATCH (shelfLifeUnitConcept:Concept {code: pcData.shelfLifeUnitMpaId, codeSystem: 'shelf-life-unit-lx'})-[:HAS_DESIGNATION]->(shelfLifeUnitDesignation:Designation)
+           WHERE shelfLifeUnitDesignation.use = 'https://heybaberiba.com/designation-use#short-name' AND shelfLifeUnitDesignation.language = 'en'
+           OPTIONAL MATCH (storageTempConcept:Concept {code: pcData.storageTempMpaId, codeSystem: 'storage-temp-lx'})-[:HAS_DESIGNATION]->(storageTempDesignation:Designation)
+           WHERE storageTempDesignation.use = 'https://heybaberiba.com/designation-use#short-name' AND storageTempDesignation.language = 'en'
            MERGE (pc:PackCondition {id: pcData.packConditionId})
            SET pc.shelfLife = pcData.shelfLifeValue,
-               pc.name = COALESCE(packConditionTerm.en_short, ''),
-               pc.shelfLifeUnit = COALESCE(shelfLifeUnitTerm.en_short, ''),
-               pc.storageTemp = COALESCE(storageTempTerm.en_short, ''),
+               pc.name = COALESCE(packConditionDesignation.value, ''),
+               pc.shelfLifeUnit = COALESCE(shelfLifeUnitDesignation.value, ''),
+               pc.storageTemp = COALESCE(storageTempDesignation.value, ''),
                pc.updatedAt = datetime()
            MERGE (pkg)-[:HAS_PACK_CONDITION]->(pc)
            FOREACH (pharmProd IN CASE WHEN pp IS NOT NULL THEN [pp] ELSE [] END |
              MERGE (pc)-[:FOR_PHARMACEUTICAL_PRODUCT]->(pharmProd)
            )
-           FOREACH (term IN CASE WHEN packConditionTerm IS NOT NULL THEN [packConditionTerm] ELSE [] END |
-             MERGE (pc)-[:HAS_PACK_CONDITION_TYPE]->(term)
+           FOREACH (concept IN CASE WHEN packConditionConcept IS NOT NULL THEN [packConditionConcept] ELSE [] END |
+             MERGE (pc)-[:HAS_PACK_CONDITION_TYPE]->(concept)
            )
-           FOREACH (term IN CASE WHEN shelfLifeUnitTerm IS NOT NULL THEN [shelfLifeUnitTerm] ELSE [] END |
-             MERGE (pc)-[:HAS_SHELF_LIFE_UNIT]->(term)
+           FOREACH (concept IN CASE WHEN shelfLifeUnitConcept IS NOT NULL THEN [shelfLifeUnitConcept] ELSE [] END |
+             MERGE (pc)-[:HAS_SHELF_LIFE_UNIT]->(concept)
            )
-           FOREACH (term IN CASE WHEN storageTempTerm IS NOT NULL THEN [storageTempTerm] ELSE [] END |
-             MERGE (pc)-[:HAS_STORAGE_TEMP]->(term)
+           FOREACH (concept IN CASE WHEN storageTempConcept IS NOT NULL THEN [storageTempConcept] ELSE [] END |
+             MERGE (pc)-[:HAS_STORAGE_TEMP]->(concept)
            )`,
           { packConditions: batch }
         );
@@ -399,20 +388,77 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
 }
 
 /**
- * Delete all product-related nodes and relationships
+ * Delete all product-related nodes and relationships in batches
  */
 export async function deleteAllProducts(): Promise<void> {
   const session = await getSession();
+  const batchSize = getBatchSize();
+  
   try {
-    logger.log('Deleting all products...');
+    logger.log('Deleting all products in batches...');
     
-    await session.run('MATCH (p:Product) DETACH DELETE p');
-    await session.run('MATCH (p:Package) DETACH DELETE p');
-    await session.run('MATCH (pp:PharmaceuticalProduct) DETACH DELETE pp');
-    await session.run('MATCH (pc:PackCondition) DETACH DELETE pc');
-    await session.run('MATCH (o:Organization) WHERE NOT (o)<-[:HAS_ORGANIZATION]-() DETACH DELETE o');
+    // Delete Products in batches (this will cascade delete related nodes via DETACH DELETE)
+    let deletedCount = 0;
+    let totalDeleted = 0;
     
-    logger.log('All products deleted successfully');
+    do {
+      const result = await session.run(
+        `MATCH (p:Product)
+         WITH p LIMIT toInteger($batchSize)
+         DETACH DELETE p
+         RETURN count(p) as deleted`,
+        { batchSize }
+      );
+      deletedCount = result.records[0]?.get('deleted')?.toNumber() || 0;
+      totalDeleted += deletedCount;
+      if (deletedCount > 0) {
+        logger.log(`  Deleted ${totalDeleted} products...`);
+      }
+    } while (deletedCount > 0);
+    
+    // Delete any remaining Packages (orphaned)
+    deletedCount = 0;
+    do {
+      const result = await session.run(
+        `MATCH (p:Package)
+         WITH p LIMIT toInteger($batchSize)
+         DETACH DELETE p
+         RETURN count(p) as deleted`,
+        { batchSize }
+      );
+      deletedCount = result.records[0]?.get('deleted')?.toNumber() || 0;
+    } while (deletedCount > 0);
+    
+    // Delete any remaining PharmaceuticalProducts (orphaned)
+    deletedCount = 0;
+    do {
+      const result = await session.run(
+        `MATCH (pp:PharmaceuticalProduct)
+         WITH pp LIMIT toInteger($batchSize)
+         DETACH DELETE pp
+         RETURN count(pp) as deleted`,
+        { batchSize }
+      );
+      deletedCount = result.records[0]?.get('deleted')?.toNumber() || 0;
+    } while (deletedCount > 0);
+    
+    // Delete any remaining PackConditions (orphaned)
+    deletedCount = 0;
+    do {
+      const result = await session.run(
+        `MATCH (pc:PackCondition)
+         WITH pc LIMIT toInteger($batchSize)
+         DETACH DELETE pc
+         RETURN count(pc) as deleted`,
+        { batchSize }
+      );
+      deletedCount = result.records[0]?.get('deleted')?.toNumber() || 0;
+    } while (deletedCount > 0);
+    
+    // Note: Organizations are managed separately through their own import/clear scripts
+    // Products only reference them, so we don't delete them here
+    
+    logger.log(`All products deleted successfully (${totalDeleted} products total)`);
   } finally {
     await session.close();
   }

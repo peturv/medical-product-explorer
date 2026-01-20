@@ -12,25 +12,8 @@ import { logger } from '@/config/logger';
 import { getBatchSize } from '@/config/batch-config';
 
 /**
- * Create indexes for interchange group nodes
- */
-export async function createInterchangeIndexes(): Promise<void> {
-  const session = await getSession();
-  try {
-    logger.log('Creating indexes for interchange groups...');
-    
-    await session.run('CREATE INDEX interchange_substance_group_id IF NOT EXISTS FOR (isg:InterchangeSubstanceGroup) ON (isg.id)');
-    await session.run('CREATE INDEX interchange_pharmform_group_id IF NOT EXISTS FOR (ipg:InterchangePharmformGroup) ON (ipg.id)');
-    await session.run('CREATE INDEX interchange_strength_group_id IF NOT EXISTS FOR (isg:InterchangeStrengthGroup) ON (isg.id)');
-    
-    logger.log('Interchange group indexes created successfully');
-  } finally {
-    await session.close();
-  }
-}
-
-/**
  * Merge InterchangeSubstanceGroup nodes into Neo4j
+ * Note: Indexes should be created before calling this function using createInterchangeIndexes()
  */
 export async function mergeInterchangeSubstanceGroups(data: InterchangeSubstanceGroups): Promise<void> {
   const session = await getSession();

@@ -3,16 +3,16 @@ import { resolve } from 'path';
 config({ path: resolve(process.cwd(), '.env.local') });
 
 import { getLexiconFiles, readLexiconFromDataSources, parseXmlAndDetectRoot } from '@/lib/xml-parser/lexicon';
-import { mergeLexicons, createLexiconIndexes } from '@/lib/neo4j/lexicon';
+import { mergeLexicons } from '@/lib/neo4j/lexicon';
 import { parseInterchangeFromFile } from '@/lib/xml-parser/interchange';
 import {
   mergeInterchangeSubstanceGroups,
   mergeInterchangePharmformGroups,
   mergeInterchangeStrengthGroups,
-  createInterchangeIndexes,
 } from '@/lib/neo4j/interchange';
 import { parseOrganizationsFromFile } from '@/lib/xml-parser/organization';
-import { mergeOrganizations, createOrganizationIndexes } from '@/lib/neo4j/organization';
+import { mergeOrganizations } from '@/lib/neo4j/organization';
+import { createCodeSystemIndexes, createInterchangeIndexes, createOrganizationIndexes } from '@/lib/neo4j/indexes';
 import { closeDriver } from '@/lib/neo4j';
 import { logger } from '@/config/logger';
 import { CommonLexicon } from '@/types/xsd';
@@ -23,7 +23,8 @@ async function main() {
   try {
     logger.log('Starting import of lexicon files...\n');
     
-    await createLexiconIndexes();
+    // Create CodeSystem indexes (lexicons use CodeSystem/Concept/Designation labels)
+    await createCodeSystemIndexes();
     logger.log('');
     
     // Get all lexicon files

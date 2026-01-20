@@ -27,6 +27,7 @@ export interface DesignationNode extends BaseNode {
   codeSystem: string
   value: string
   language: string
+  use?: string // Designation use code (e.g., http://snomed.info/sct#900000000000003001 for fully specified name)
 }
 
 // Substance nodes

@@ -8,25 +8,8 @@ import { logger } from '@/config/logger';
 import { getBatchSize } from '@/config/batch-config';
 
 /**
- * Create indexes for lexicon-related nodes
- */
-export async function createLexiconIndexes(): Promise<void> {
-  const session = await getSession();
-  try {
-    logger.log('Creating indexes for lexicons...');
-    
-    await session.run('CREATE INDEX lexicon_name IF NOT EXISTS FOR (l:Lexicon) ON (l.name)');
-    await session.run('CREATE INDEX term_id IF NOT EXISTS FOR (t:Term) ON (t.id)');
-    await session.run('CREATE INDEX term_id_lexicon IF NOT EXISTS FOR (t:Term) ON (t.id, t.lexiconName)');
-    
-    logger.log('Lexicon indexes created successfully');
-  } finally {
-    await session.close();
-  }
-}
-
-/**
  * Merge NPL lexicons into Neo4j
+ * Note: Indexes should be created before calling this function using createCodeSystemIndexes()
  * 
  * @param lexicons Array of lexicons to merge
  */
@@ -50,11 +33,11 @@ async function mergeLexicon(session: any, lexicon: CommonLexicon): Promise<void>
   const lexiconName = header['lexicon-name'];
   const lexiconDescription = header['lexicon-description'];
 
-  // Create or update Lexicon node
+  // Create or update CodeSystem node (lexicons are CodeSystems)
   await session.run(
-    `MERGE (lexicon:Lexicon {name: $lexiconName})
-     SET lexicon.description = $lexiconDescription,
-         lexicon.updatedAt = datetime()`,
+    `MERGE (cs:CodeSystem {name: $lexiconName})
+     SET cs.description = $lexiconDescription,
+         cs.updatedAt = datetime()`,
     {
       lexiconName,
       lexiconDescription,
@@ -128,96 +111,132 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
     const termNames = Array.isArray(term['term-name']) ? term['term-name'] : [term['term-name']];
     const shortNames = Array.isArray(term['short-name']) ? term['short-name'] : [term['short-name']];
 
-    let enTerm = '';
-    let svTerm = '';
-    let enShort = '';
-    let svShort = '';
+    // Collect designations with proper use codes
+    // term-name -> use = http://snomed.info/sct#900000000000003001 (Fully specified name)
+    // short-name -> use = https://heybaberiba.com/designation-use#short-name
+    const designations: Array<{
+      value: string;
+      language: string;
+      use: string;
+    }> = [];
 
     for (const tn of termNames) {
       if (!tn) continue;
       
-      // Check both xml:lang and lang (parser might remove namespace prefix)
       const lang = tn['@_xml:lang'] || '';
       const value = tn['@_v'] || '';
       
-      if (lang === 'en') {
-        enTerm = value;
-      } else if (lang === 'sv') {
-        svTerm = value;
+      if (value && lang) {
+        designations.push({
+          value,
+          language: lang,
+          use: 'http://snomed.info/sct#900000000000003001', // Fully specified name
+        });
       }
     }
 
     for (const sn of shortNames) {
       if (!sn) continue;
       
-      // Check both xml:lang and lang (parser might remove namespace prefix)
       const lang = sn['@_xml:lang'] || '';
       const value = sn['@_v'] || '';
       
-      if (lang === 'en') {
-        enShort = value;
-      } else if (lang === 'sv') {
-        svShort = value;
+      if (value && lang) {
+        designations.push({
+          value,
+          language: lang,
+          use: 'https://heybaberiba.com/designation-use#short-name',
+        });
       }
     }
 
     // Extract status code
     const status = term.status?.['@_status-code'] || null;
 
-    // Build term properties
-    const termProps: any = {
-      lexiconName,
-      id: mpaIdText,
-      enTerm,
-      svTerm,
-      enShort,
-      svShort,
+    // Build concept data (terms are concepts in CodeSystem)
+    return {
+      codeSystemName: lexiconName,
+      code: mpaIdText, // mpaId is the concept code
+      designations,
       status,
+      // Store mpaId attributes for later use (might be alternative codes)
+      edqmId: mpaIdAttrs['@_edqm-Id'] || null,
+      ehmId: mpaIdAttrs['@_ehm-Id'] || null,
+      emaId: mpaIdAttrs['@_ema-Id'] || null,
     };
-
-    // Add mpaId attributes as properties
-    if (mpaIdAttrs['@_edqm-Id']) {
-      termProps.edqmId = mpaIdAttrs['@_edqm-Id'];
-    }
-    if (mpaIdAttrs['@_ehm-Id']) {
-      termProps.ehmId = mpaIdAttrs['@_ehm-Id'];
-    }
-    if (mpaIdAttrs['@_ema-Id']) {
-      termProps.emaId = mpaIdAttrs['@_ema-Id'];
-    }
-
-    return termProps;
   });
 
-  // Create terms and relationships
+  // Create concepts and designations
+  // First, create all concepts
   await session.run(
-    `UNWIND $terms AS termData
-     MATCH (lexicon:Lexicon {name: termData.lexiconName})
-     MERGE (term:Term {id: termData.id, lexiconName: termData.lexiconName})
-     SET term.en_term = termData.enTerm,
-         term.sv_term = termData.svTerm,
-         term.en_short = termData.enShort,
-         term.sv_short = termData.svShort,
-         term.status = termData.status,
-         term.edqmId = termData.edqmId,
-         term.ehmId = termData.ehmId,
-         term.emaId = termData.emaId,
-         term.updatedAt = datetime()
-     MERGE (lexicon)-[:CONTAINS]->(term)`,
-    { terms: termData }
+    `UNWIND $concepts AS conceptData
+     MATCH (cs:CodeSystem {name: conceptData.codeSystemName})
+     MERGE (concept:Concept {code: conceptData.code, codeSystem: conceptData.codeSystemName})
+     SET concept.updatedAt = datetime()`,
+    { concepts: termData }
   );
+
+  // Then create designations with use codes
+  const designationData: Array<{
+    codeSystemName: string;
+    conceptCode: string;
+    value: string;
+    language: string;
+    use: string;
+  }> = [];
+
+  for (const concept of termData) {
+    for (const designation of concept.designations) {
+      designationData.push({
+        codeSystemName: concept.codeSystemName,
+        conceptCode: concept.code,
+        value: designation.value,
+        language: designation.language,
+        use: designation.use,
+      });
+    }
+  }
+
+  if (designationData.length > 0) {
+    await session.run(
+      `UNWIND $designations AS designationData
+       MATCH (concept:Concept {code: designationData.conceptCode, codeSystem: designationData.codeSystemName})
+       MERGE (designation:Designation {
+         conceptCode: designationData.conceptCode,
+         codeSystem: designationData.codeSystemName,
+         value: designationData.value,
+         language: designationData.language,
+         use: designationData.use
+       })
+       SET designation.updatedAt = datetime()
+       MERGE (concept)-[:HAS_DESIGNATION]->(designation)
+       MERGE (cs:CodeSystem {name: designationData.codeSystemName})-[:HAS_CONCEPT]->(concept)`,
+      { designations: designationData }
+    );
+  }
 }
 
 /**
  * Delete all lexicon-related nodes and relationships
+ * Note: This deletes CodeSystem nodes created from lexicons, but not from codesystem imports
+ * We identify lexicon-based CodeSystems by checking if they have Concept nodes with designations that have use codes
  */
 export async function deleteAllLexicons(): Promise<void> {
   const session = await getSession();
   try {
-    logger.log('Deleting all lexicons...');
+    logger.log('Deleting all lexicons (CodeSystem/Concept/Designation)...');
     
-    await session.run('MATCH (l:Lexicon) DETACH DELETE l');
-    await session.run('MATCH (t:Term) DETACH DELETE t');
+    // Delete lexicon-based CodeSystems and their concepts/designations
+    // We can identify them by the use codes in designations
+    await session.run(`
+      MATCH (cs:CodeSystem)-[:HAS_CONCEPT]->(concept:Concept)-[:HAS_DESIGNATION]->(d:Designation)
+      WHERE d.use IS NOT NULL
+      DETACH DELETE cs, concept, d
+    `);
+    
+    // Also clean up any orphaned concepts/designations
+    await session.run('MATCH (c:Concept) WHERE NOT (c)<-[:HAS_CONCEPT]-() DETACH DELETE c');
+    await session.run('MATCH (d:Designation) WHERE NOT (d)<-[:HAS_DESIGNATION]-() DETACH DELETE d');
     
     logger.log('All lexicons deleted successfully');
   } finally {

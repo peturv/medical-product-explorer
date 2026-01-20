@@ -47,8 +47,7 @@ async function main() {
         logger.log(`  Found code system: ${codeSystem.name}`);
         logger.log(`  Number of concepts: ${codeSystem.concepts.concept.length}`);
         
-        // Don't create indexes again - already done above
-        await mergeCodeSystem(codeSystem, false);
+        await mergeCodeSystem(codeSystem);
         
         const fileEndTime = Date.now();
         const fileDuration = fileEndTime - fileStartTime;
