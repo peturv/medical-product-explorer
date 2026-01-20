@@ -103,6 +103,7 @@ export default function QueryDebugger() {
               maxHeight: "500px",
               fontSize: "12px",
               fontFamily: "monospace",
+              color: "black",
             }}
           >
             {results}
