@@ -206,8 +206,6 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
       `UNWIND $designations AS designationData
        MATCH (concept:Concept {code: designationData.conceptCode, codeSystem: designationData.codeSystemName})
        MERGE (designation:Designation {
-         conceptCode: designationData.conceptCode,
-         codeSystem: designationData.codeSystemName,
          value: designationData.value,
          language: designationData.language,
          use: designationData.use

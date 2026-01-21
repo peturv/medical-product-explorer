@@ -50,20 +50,14 @@ export async function getCodeSystemByName(name: string): Promise<{
 
       return {
         concept: {
-          identity: conceptNode.identity.toString(),
           code: conceptNode.properties.code,
-          codeSystem: conceptNode.properties.codeSystem,
           fromDate: conceptNode.properties.fromDate || undefined,
           throughDate: conceptNode.properties.throughDate || undefined,
-          updatedAt: conceptNode.properties.updatedAt,
         } as ConceptNode,
         designations: designationNodes.map((d: any) => ({
-          identity: d.identity.toString(),
-          conceptCode: d.properties.conceptCode,
-          codeSystem: d.properties.codeSystem,
           value: d.properties.value,
           language: d.properties.language,
-          updatedAt: d.properties.updatedAt,
+          use: d.properties.use || undefined,
         })) as DesignationNode[],
       }
     })
@@ -99,12 +93,26 @@ export function convertToFhirCodeSystem(
       fhirConcept.display = displayDesignation.value
     }
 
-    // Add all designations
+    // Add all designations with use codes if available
     if (designations.length > 0) {
-      fhirConcept.designation = designations.map((d) => ({
-        language: d.language,
-        value: d.value,
-      }))
+      fhirConcept.designation = designations.map((d) => {
+        const designation: fhirR5.CodeSystemDesignation = {
+          language: d.language,
+          value: d.value,
+        }
+        // TODO: Split use codes by # with system in position 0 and code in position 1
+        // TODO: Decide on how to handle the display part of the use coding.
+        // Add use code if available (for lexicon designations)
+        if (d.use) {
+          designation.use = {
+            system: "http://terminology.hl7.org/CodeSystem/designation-use",
+            code: d.use === "http://snomed.info/sct#900000000000003001" ? "display" : "alternate",
+            display: d.use === "http://snomed.info/sct#900000000000003001" ? "Display Name" : "Alternate Term",
+          }
+        }
+        
+        return designation
+      })
     }
 
     // Note: fromDate and throughDate are stored in Neo4j but not part of standard

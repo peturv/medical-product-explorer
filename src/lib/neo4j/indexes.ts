@@ -30,20 +30,13 @@ export async function createCodeSystemIndexes(): Promise<void> {
        ON (c.code, c.codeSystem)`
     );
     
-    // Composite index for Designation nodes (conceptCode + codeSystem + value + language + use)
-    // This index supports lexicon designations which have a 'use' property
+    // Composite index for Designation nodes (value + language + use)
+    // This index supports both lexicon and code system designations
+    // Both types now use (value, language, use) as uniqueness criteria
     await session.run(
       `CREATE INDEX designation_composite IF NOT EXISTS
        FOR (d:Designation)
-       ON (d.conceptCode, d.codeSystem, d.value, d.language, d.use)`
-    );
-    
-    // Index for Designation nodes without 'use' (for code system designations)
-    // Code system designations are unique by value and language only (not tied to concept/codeSystem)
-    await session.run(
-      `CREATE INDEX designation_value_language IF NOT EXISTS
-       FOR (d:Designation)
-       ON (d.value, d.language)`
+       ON (d.value, d.language, d.use)`
     );
     
     logger.log('CodeSystem indexes created successfully');

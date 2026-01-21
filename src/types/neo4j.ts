@@ -15,19 +15,20 @@ export interface CodeSystemNode extends BaseNode {
   reference?: string
 }
 
-export interface ConceptNode extends BaseNode {
+export interface ConceptNode {
   code: string
-  codeSystem: string
   fromDate?: string
   throughDate?: string
+  // Note: codeSystem is not stored on Concept nodes
+  // It can be obtained via the HAS_CONCEPT relationship to the CodeSystem node
 }
 
-export interface DesignationNode extends BaseNode {
-  conceptCode: string
-  codeSystem: string
+export interface DesignationNode {
   value: string
   language: string
   use?: string // Designation use code (e.g., http://snomed.info/sct#900000000000003001 for fully specified name)
+  // Note: conceptCode and codeSystem are not stored on Designation nodes
+  // They can be obtained via the HAS_DESIGNATION relationship to the Concept node
 }
 
 // Substance nodes
