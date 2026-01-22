@@ -2,10 +2,9 @@
  * Neo4j functions for merging code systems
  */
 
-import { getSession } from './index';
+import { getSession } from '@/lib/neo4j/neo4j';
 import { CodeSystemType, ConceptType } from '@/types/xsd';
-import { getBatchSize } from '@/config/batch-config';
-import { logger } from '@/config/logger';
+import { getBatchSize, logger } from '@/config';
 
 /**
  * Merge a code system into Neo4j
@@ -150,7 +149,8 @@ async function mergeConceptsBatch(
        MATCH (concept:Concept {code: designationData.conceptCode, codeSystem: $codeSystemName})
        MERGE (designation:Designation {
          value: designationData.value,
-         language: designationData.language
+         language: designationData.language,
+         use: "http://snomed.info/sct#900000000000003001"
        })
        MERGE (concept)-[:HAS_DESIGNATION]->(designation)`,
       {

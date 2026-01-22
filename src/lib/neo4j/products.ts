@@ -2,10 +2,9 @@
  * Neo4j functions for merging NPL products
  */
 
-import { getSession } from './index';
+import { getSession } from '@/lib/neo4j/neo4j';
 import { MedProd } from '@/types/xsd';
-import { logger } from '@/config/logger';
-import { getBatchSize } from '@/config/batch-config';
+import { getBatchSize, logger } from '@/config';
 
 /**
  * Merge NPL products into Neo4j

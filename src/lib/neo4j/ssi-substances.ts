@@ -2,10 +2,9 @@
  * Neo4j functions for merging SSI substances
  */
 
-import { getSession } from './index';
+import { getSession } from '@/lib/neo4j/neo4j';
 import { Substance } from '@/types/xsd';
-import { logger } from '@/config/logger';
-import { getBatchSize } from '@/config/batch-config';
+import { getBatchSize, logger } from '@/config';
 
 interface RawSubstanceName {
   seNSLid: string;

@@ -11,8 +11,8 @@ import {
   mergeInterchangeSubstanceGroups,
   mergeInterchangePharmformGroups,
   mergeInterchangeStrengthGroups,
-  createInterchangeIndexes,
 } from '@/lib/neo4j/interchange';
+import { createInterchangeIndexes } from '@/lib/neo4j/indexes';
 import { closeDriver } from '@/lib/neo4j';
 import { logger } from '@/config/logger';
 

@@ -2,10 +2,9 @@
  * Neo4j functions for merging NSL substances
  */
 
-import { getSession } from './index';
-import { NSLSubstanceType, RecommendedNameType, SubstanceSubstanceRelationType } from '@/types/xsd';
-import { logger } from '@/config/logger';
-import { getBatchSize } from '@/config/batch-config';
+import { getSession } from '@/lib/neo4j/neo4j';
+import { NSLSubstanceType } from '@/types/xsd';
+import { getBatchSize, logger } from '@/config';
 
 /**
  * Merge NSL substances into Neo4j

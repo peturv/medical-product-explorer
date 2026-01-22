@@ -3,8 +3,8 @@
  * All indexes should be created before any imports for optimal performance
  */
 
-import { getSession } from './index';
-import { logger } from '@/config/logger';
+import { getSession } from '@/lib/neo4j/neo4j';
+import { logger } from '@/config';
 
 /**
  * Create all necessary indexes for code system and lexicon imports

@@ -2,7 +2,7 @@ import { config } from 'dotenv';
 import { resolve } from 'path';
 config({ path: resolve(process.cwd(), '.env.local') });
 
-import { getLexiconFiles, readLexiconFromDataSources, parseXmlAndDetectRoot } from '@/lib/xml-parser/lexicon';
+import { getLexiconFiles, parseXmlAndDetectRoot } from '@/lib/xml-parser/lexicon';
 import { mergeLexicons } from '@/lib/neo4j/lexicon';
 import { parseInterchangeFromFile } from '@/lib/xml-parser/interchange';
 import {

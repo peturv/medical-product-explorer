@@ -5,7 +5,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import { NplOrganizations } from '@/types/xsd';
 import { readFileSync } from 'fs';
-import { baseParserConfig } from '@/config/xml-parser-config';
+import { baseParserConfig } from '@/config';
 
 const parser = new XMLParser(baseParserConfig);
 

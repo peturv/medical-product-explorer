@@ -10,7 +10,7 @@ import {
 } from '@/types/xsd';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { baseParserConfig } from '@/config/xml-parser-config';
+import { baseParserConfig } from '@/config';
 
 const parser = new XMLParser(baseParserConfig);
 
