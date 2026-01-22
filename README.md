@@ -4,10 +4,11 @@ A Next.js application for importing and visualizing medical substances and produ
 
 ## Features
 
-- Import medical substances into Neo4j
-- Import medical products with relationships to substances
-- Interactive graph visualization using vis-network
-- RESTful API endpoints for data operations
+- Import medical code systems, lexicons, substances, and products into Neo4j
+- FHIR R5 compliant API endpoints for healthcare data access
+- Batch import processing with configurable batch sizes
+- Cypher query debugging interface
+- Comprehensive type safety with TypeScript interfaces for all XML schemas
 
 ## Prerequisites
 
@@ -53,7 +54,7 @@ The following environment variables can be configured in `.env.local`:
 
 1. Install dependencies:
 ```bash
-npm install
+yarn install
 ```
 
 2. Configure environment variables:
@@ -62,7 +63,7 @@ npm install
 
 3. Start the development server:
 ```bash
-npm run dev
+yarn dev
 ```
 
 4. Open [http://localhost:3000](http://localhost:3000) in your browser
@@ -73,20 +74,28 @@ npm run dev
 ├── src/
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── substances/    # API endpoint for importing substances
-│   │   │   ├── products/      # API endpoint for importing products
-│   │   │   └── graph/         # API endpoint for fetching graph data
-│   │   ├── layout.tsx         # Root layout
-│   │   ├── page.tsx           # Main page
-│   │   └── globals.css        # Global styles
-│   ├── components/
-│   │   ├── GraphVisualization.tsx  # Graph visualization component
-│   │   └── ImportPanel.tsx         # Import form component
-│   ├── lib/
-│   │   ├── neo4j.ts          # Neo4j driver configuration
-│   │   └── neo4j-queries.ts  # Database query functions
-│   └── types/
-│       └── index.ts           # TypeScript type definitions
+│   │   │   ├── fhir/              # FHIR R5 API endpoints
+│   │   │   │   ├── CodeSystem/    # CodeSystem resource endpoints
+│   │   │   │   ├── Substance/     # Substance resource endpoints
+│   │   │   │   ├── Medication/    # Medication resource endpoints
+│   │   │   │   ├── metadata/      # CapabilityStatement endpoint
+│   │   │   │   └── route.ts       # Base FHIR endpoint
+│   │   │   └── query/             # Cypher query debug endpoint
+│   │   ├── layout.tsx             # Root layout
+│   │   ├── page.tsx               # Main page
+│   │   └── globals.css            # Global styles
+│   ├── components/                # React components
+│   ├── config/                    # Configuration files
+│   ├── lib/                       # Core library code
+│   │   ├── fhir/                  # FHIR resource conversion
+│   │   ├── neo4j/                 # Neo4j database operations
+│   │   └── xml-parser/            # XML parsing utilities
+│   ├── scripts/                   # Import and clear scripts
+│   └── types/                     # TypeScript type definitions
+│       ├── xsd/                   # XSD schema interfaces
+│       └── fhir/                  # FHIR R5 type exports
+├── compose/                       # Docker Compose configuration
+├── data_sources/                  # Source XML data files
 ├── next.config.js
 ├── package.json
 └── tsconfig.json
@@ -94,47 +103,74 @@ npm run dev
 
 ## Usage
 
-### Importing Substances
+### Importing Data
 
-Use the import panel on the left side of the application to add new medical substances. Each substance requires:
-- ID (unique identifier)
-- Name
-- Code (optional)
-- Description (optional)
+Data is imported via command-line scripts. All imports should be run in order:
 
-### Importing Products
+1. **Import Code Systems** (SEnsl code systems):
+   ```bash
+   yarn import:codesystems
+   ```
 
-Import medical products that can be linked to substances. Each product requires:
-- ID (unique identifier)
-- Name
-- Code (optional)
-- Description (optional)
-- Substance IDs (comma-separated list of substance IDs to link)
+2. **Import Lexicons** (NPL lexicons, interchange groups, organizations):
+   ```bash
+   yarn import:lexicons
+   ```
 
-### Graph Visualization
+3. **Import Substances** (NSL and SSI substances):
+   ```bash
+   yarn import:substances
+   ```
 
-The graph visualization automatically updates when new data is imported. You can:
-- Drag nodes to rearrange the graph
-- Hover over nodes to see details
-- Zoom in/out using mouse wheel
-- Click and drag to pan
+4. **Import Products** (NPL products):
+   ```bash
+   yarn import:products
+   ```
+
+Or import everything at once:
+```bash
+yarn import:all
+```
+
+### Clearing Data
+
+Clear specific data types:
+- `yarn clear:codesystems` - Clear all code systems
+- `yarn clear:lexicons` - Clear all lexicons
+- `yarn clear:substances` - Clear all substances
+- `yarn clear:products` - Clear all products
+- `yarn clear:all` - Clear everything
+
+### Query Debugging
+
+Use the QueryDebugger component on the main page to execute Cypher queries and view results.
 
 ## API Endpoints
 
-- `POST /api/substances` - Import a medical substance
-- `POST /api/products` - Import a medical product
-- `GET /api/graph?limit=100` - Fetch graph data (nodes and relationships)
+### FHIR R5 Endpoints
+
+- `GET /api/fhir/metadata` - CapabilityStatement (server capabilities)
+- `GET /api/fhir/CapabilityStatement` - Alias for metadata endpoint
+- `GET /api/fhir/CodeSystem/{id}` - Read a CodeSystem resource by name
+- `GET /api/fhir/CodeSystem` - Search CodeSystem resources (not yet implemented)
+- `GET /api/fhir/Substance/{id}` - Read a Substance resource (not yet implemented)
+- `GET /api/fhir/Medication/{id}` - Read a Medication resource (not yet implemented)
+
+### Debug Endpoints
+
+- `POST /api/query` - Execute Cypher queries (for debugging)
 
 ## Development
 
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm start` - Start production server
-- `npm run lint` - Run ESLint
+- `yarn dev` - Start development server
+- `yarn build` - Build for production
+- `yarn start` - Start production server
+- `yarn lint` - Run ESLint
 
 ## Technologies
 
-- **Next.js 14** - React framework with App Router
+- **Next.js 16** - React framework with App Router
 - **TypeScript** - Type safety
 - **Neo4j** - Graph database
-- **vis-network** - Graph visualization library
+- **FHIR R5** - Healthcare data standards
+- **@smile-cdr/fhirts** - FHIR R5 TypeScript library
