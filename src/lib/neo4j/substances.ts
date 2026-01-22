@@ -3,7 +3,7 @@
  */
 
 import { getSession } from '@/lib/neo4j/neo4j';
-import { NSLSubstanceType } from '@/types/xsd';
+import { NSLSubstanceType, RecommendedNameType } from '@/types/xsd';
 import { getBatchSize, logger } from '@/config';
 
 /**
@@ -67,15 +67,24 @@ async function mergeNSLSubstancesBatch(
   session: any,
   substances: NSLSubstanceType[]
 ): Promise<Array<{fromSeNSLid: string; toSeNSLid: string; relationCode: string}>> {
-  // Prepare substance data
-  const substanceData = substances.map(substance => ({
-    seNSLid: substance.seNSLid,
-    narcoticClassCode: substance.narcoticClass?.code || null,
-    narcoticClassCodeSystem: substance.narcoticClass?.codeSystem || null,
-    biologicalSubstance: substance.biologicalSubstancePharmaceuticalLegislation,
-    recommendedNames: substance.recommendedName,
-    substanceRelations: substance.substanceSubstanceRelation || [],
-  }));
+  // Prepare substance data with Swedish name from RecommendedName
+  const substanceData = substances.map(substance => {
+    // Find Swedish RecommendedName (code "rec" indicates Swedish recommended name)
+    const swedishRecommendedName = substance.recommendedName.find(
+      rn => rn.recommendedNameClass.code === 'rec'
+    );
+    const swedishName = swedishRecommendedName?.name || null;
+    
+    return {
+      seNSLid: substance.seNSLid,
+      narcoticClassCode: substance.narcoticClass?.code || null,
+      narcoticClassCodeSystem: substance.narcoticClass?.codeSystem || null,
+      biologicalSubstance: substance.biologicalSubstancePharmaceuticalLegislation,
+      name: swedishName,
+      recommendedNames: substance.recommendedName,
+      substanceRelations: substance.substanceSubstanceRelation || [],
+    };
+  });
 
   // Batch merge substances - use Substance node (not NSLSubstance)
   await session.run(
@@ -84,6 +93,7 @@ async function mergeNSLSubstancesBatch(
      SET substance.narcoticClassCode = substanceData.narcoticClassCode,
          substance.narcoticClassCodeSystem = substanceData.narcoticClassCodeSystem,
          substance.biologicalSubstance = substanceData.biologicalSubstance,
+         substance.name = COALESCE(substanceData.name, substance.name),
          substance.updatedAt = datetime()`,
     {
       substances: substanceData,
