@@ -6,7 +6,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { CodeSystemType, ConceptType, DesignationType } from '@/types/xsd';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { baseParserConfig } from '@/config';
+import { baseParserConfig, folderNames } from '@/config';
 
 const parser = new XMLParser(baseParserConfig);
 
@@ -99,6 +99,6 @@ function parseDesignations(designationsXml: any): DesignationType[] {
  * Read and parse a code system XML file from the data_sources directory
  */
 export function readCodeSystemFromDataSources(filename: string): CodeSystemType {
-  const filePath = join(process.cwd(), 'data_sources', 'sensl-v2.0', 'codesystems', filename);
+  const filePath = join(process.cwd(), folderNames.data_sources, folderNames.nsl, 'codesystems', filename);
   return parseCodeSystemXml(filePath);
 }

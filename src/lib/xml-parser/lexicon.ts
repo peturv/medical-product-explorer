@@ -6,7 +6,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { CommonLexicon } from '@/types/xsd';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { baseParserConfig } from '@/config';
+import { baseParserConfig, folderNames } from '@/config';
 
 const parser = new XMLParser(baseParserConfig);
 
@@ -88,7 +88,7 @@ export function parseLexiconXml(filePath: string): CommonLexicon | null {
  * Returns null if the root element is not commonLexicon
  */
 export function readLexiconFromDataSources(filename: string): CommonLexicon | null {
-  const filePath = join(process.cwd(), 'data_sources', '2026-01-18_Total_NPL', 'Lexicondata', filename);
+  const filePath = join(process.cwd(), folderNames.data_sources, folderNames.npl, 'Lexicondata', filename);
   return parseLexiconXml(filePath);
 }
 
@@ -96,7 +96,7 @@ export function readLexiconFromDataSources(filename: string): CommonLexicon | nu
  * Get all XML files in the Lexicondata directory
  */
 export function getLexiconFiles(): string[] {
-  const lexiconDataPath = join(process.cwd(), 'data_sources', '2026-01-18_Total_NPL', 'Lexicondata');
+  const lexiconDataPath = join(process.cwd(), folderNames.data_sources, folderNames.npl, 'Lexicondata');
   const files = readdirSync(lexiconDataPath);
   return files.filter((file: string) => file.endsWith('.xml')).sort();
 }

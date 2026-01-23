@@ -14,7 +14,7 @@ import { parseOrganizationsFromFile } from '@/lib/xml-parser/organization';
 import { mergeOrganizations } from '@/lib/neo4j/organization';
 import { createCodeSystemIndexes, createInterchangeIndexes, createOrganizationIndexes } from '@/lib/neo4j/indexes';
 import { closeDriver } from '@/lib/neo4j';
-import { logger } from '@/config/logger';
+import { logger, folderNames } from '@/config';
 import { CommonLexicon } from '@/types/xsd';
 import { join } from 'path';
 
@@ -43,7 +43,7 @@ async function main() {
     
     for (const filename of files) {
       try {
-        const filePath = join(process.cwd(), 'data_sources', '2026-01-18_Total_NPL', 'Lexicondata', filename);
+        const filePath = join(process.cwd(), folderNames.data_sources, folderNames.npl, 'Lexicondata', filename);
         const { rootType, parsed } = parseXmlAndDetectRoot(filePath);
         
         switch (rootType) {

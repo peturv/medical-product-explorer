@@ -10,17 +10,15 @@ config({ path: resolve(process.cwd(), '.env.local') });
 
 import { readdirSync } from 'fs';
 import { join } from 'path';
-import { readCodeSystemFromDataSources } from '@/lib/xml-parser/codesystem';
-import { mergeCodeSystem } from '@/lib/neo4j/codesystem';
-import { createCodeSystemIndexes } from '@/lib/neo4j/indexes';
-import { closeDriver } from '@/lib/neo4j';
-import { logger } from '@/config/logger';
+import { readCodeSystemFromDataSources } from '@/lib/xml-parser';
+import { closeDriver, createCodeSystemIndexes, mergeCodeSystem } from '@/lib/neo4j';
+import { logger, folderNames } from '@/config';
 
 /**
  * Get all XML files in the codesystems directory
  */
 function getCodeSystemFiles(): string[] {
-  const codesystemsPath = join(process.cwd(), 'data_sources', 'sensl-v2.0', 'codesystems');
+  const codesystemsPath = join(process.cwd(), folderNames.data_sources, folderNames.nsl, 'codesystems');
   const files = readdirSync(codesystemsPath);
   return files.filter(file => file.endsWith('.xml'));
 }

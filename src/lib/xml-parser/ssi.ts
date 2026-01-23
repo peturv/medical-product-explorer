@@ -14,7 +14,7 @@ import {
 } from '@/types/xsd';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { baseParserConfig } from '@/config';
+import { baseParserConfig, folderNames } from '@/config';
 
 const parser = new XMLParser(baseParserConfig);
 
@@ -252,6 +252,6 @@ function getTextContent(element: any): string {
  * Read and parse SEnsl_ssi.xml from the data_sources directory
  */
 export function readSEnslSsiFromDataSources(): SEnslSsiEnvelope {
-  const filePath = join(process.cwd(), 'data_sources', 'sensl-v2.0', 'SEnsl_ssi.xml');
+  const filePath = join(process.cwd(), folderNames.data_sources, folderNames.nsl, 'SEnsl_ssi.xml');
   return parseSEnslSsiXml(filePath);
 }

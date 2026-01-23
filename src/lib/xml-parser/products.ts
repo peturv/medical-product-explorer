@@ -7,7 +7,7 @@ import { MedProd } from '@/types/xsd';
 import { readFile } from 'fs/promises';
 import { readdirSync } from 'fs';
 import { join } from 'path';
-import { baseParserConfig } from '@/config';
+import { baseParserConfig, folderNames } from '@/config';
 
 const parser = new XMLParser(baseParserConfig);
 
@@ -28,7 +28,7 @@ export async function parseNplProductXml(filePath: string): Promise<MedProd> {
  * Read and parse a product XML file from the Productdata directory
  */
 export async function readProductFromDataSources(filename: string): Promise<MedProd> {
-  const filePath = join(process.cwd(), 'data_sources', '2026-01-18_Total_NPL', 'Productdata', filename);
+  const filePath = join(process.cwd(), folderNames.data_sources, folderNames.npl, 'Productdata', filename);
   return await parseNplProductXml(filePath);
 }
 
@@ -36,7 +36,7 @@ export async function readProductFromDataSources(filename: string): Promise<MedP
  * Get all XML files in the Productdata directory
  */
 export function getProductFiles(): string[] {
-  const productDataPath = join(process.cwd(), 'data_sources', '2026-01-18_Total_NPL', 'Productdata');
+  const productDataPath = join(process.cwd(), folderNames.data_sources, folderNames.npl, 'Productdata');
   const files = readdirSync(productDataPath);
   return files.filter((file: string) => file.endsWith('.xml')).sort();
 }

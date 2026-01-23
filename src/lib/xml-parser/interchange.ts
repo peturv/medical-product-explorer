@@ -10,7 +10,7 @@ import {
 } from '@/types/xsd';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { baseParserConfig } from '@/config';
+import { baseParserConfig, folderNames } from '@/config';
 
 const parser = new XMLParser(baseParserConfig);
 
@@ -73,16 +73,16 @@ export function parseInterchangeFromFile(filePath: string, rootType: string): In
  * Read and parse interchange files from the Lexicondata directory
  */
 export function readInterchangeSubstanceGroupsFromDataSources(): InterchangeSubstanceGroups {
-  const filePath = join(process.cwd(), 'data_sources', '2026-01-18_Total_NPL', 'Lexicondata', 'interchange-substance-group.xml');
+  const filePath = join(process.cwd(), folderNames.data_sources, folderNames.npl, 'Lexicondata', 'interchange-substance-group.xml');
   return parseInterchangeSubstanceGroupsXml(filePath);
 }
 
 export function readInterchangePharmformGroupsFromDataSources(): InterchangePharmformGroups {
-  const filePath = join(process.cwd(), 'data_sources', '2026-01-18_Total_NPL', 'Lexicondata', 'interchange-pharmform-group.xml');
+  const filePath = join(process.cwd(), folderNames.data_sources, folderNames.npl, 'Lexicondata', 'interchange-pharmform-group.xml');
   return parseInterchangePharmformGroupsXml(filePath);
 }
 
 export function readInterchangeStrengthGroupsFromDataSources(): InterchangeStrengthGroups {
-  const filePath = join(process.cwd(), 'data_sources', '2026-01-18_Total_NPL', 'Lexicondata', 'interchange-strength-group.xml');
+  const filePath = join(process.cwd(), folderNames.data_sources, folderNames.npl, 'Lexicondata', 'interchange-strength-group.xml');
   return parseInterchangeStrengthGroupsXml(filePath);
 }

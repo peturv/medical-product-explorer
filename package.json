@@ -21,10 +21,13 @@
     "clear:substances": "tsx src/scripts/clear-substances.ts",
     "clear:products": "tsx src/scripts/clear-products.ts",
     "clear:lexicons": "tsx src/scripts/clear-lexicons.ts",
-    "clear:all": "yarn clear:products && yarn clear:lexicons && yarn clear:substances && yarn clear:codesystems"
+    "clear:all": "yarn clear:products && yarn clear:lexicons && yarn clear:substances && yarn clear:codesystems",
+    "download:nsl": "tsx src/scripts/download-nsl.ts",
+    "download:npl": "tsx src/scripts/download-npl.ts"
   },
   "dependencies": {
     "@smile-cdr/fhirts": "^2.3.0",
+    "adm-zip": "^0.5.16",
     "dotenv": "^16.4.5",
     "fast-xml-parser": "^4.3.2",
     "neo4j-driver": "^5.28.2",
@@ -35,6 +38,7 @@
     "vis-network": "^9.1.13"
   },
   "devDependencies": {
+    "@types/adm-zip": "^0.5.7",
     "@types/node": "^22.0.0",
     "@types/react": "^19.2.8",
     "@types/react-dom": "^19.2.3",
