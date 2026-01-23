@@ -11,3 +11,4 @@
 - [ ] Perform specific handling of ATC to avoid ATC-specific code in general behaviour
 - [ ] Ensure ATC-handling uses common function for merge operations
 - [ ] Unify lexicon and codesystem imports
+- [ ] Handle historical names on products
