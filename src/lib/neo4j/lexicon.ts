@@ -122,7 +122,7 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
     for (const tn of termNames) {
       if (!tn) continue;
       
-      const lang = tn['@_xml:lang'] || '';
+      const lang = tn['@_lang'] || '';
       const value = tn['@_v'] || '';
       
       if (value && lang) {
@@ -137,7 +137,7 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
     for (const sn of shortNames) {
       if (!sn) continue;
       
-      const lang = sn['@_xml:lang'] || '';
+      const lang = sn['@_lang'] || '';
       const value = sn['@_v'] || '';
       
       if (value && lang) {
@@ -152,16 +152,21 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
     // Extract status code
     const status = term.status?.['@_status-code'] || null;
 
+    // Swedish term-name (for substance-description-lx -> SubstanceDescription)
+    const svTermName = termNames.find((t) => t && t['@_lang'] === 'sv');
+    const nameSv = svTermName && svTermName['@_v'] ? svTermName['@_v'] : '';
+
     // Build concept data (terms are concepts in CodeSystem)
     return {
       codeSystemName: lexiconName,
       code: mpaIdText, // mpaId is the concept code
       designations,
       status,
+      nameSv,
       // Store mpaId attributes for later use (might be alternative codes)
-      edqmId: mpaIdAttrs['@_edqm-Id'] || null,
-      ehmId: mpaIdAttrs['@_ehm-Id'] || null,
-      emaId: mpaIdAttrs['@_ema-Id'] || null,
+      edqmId: mpaIdAttrs["@_edqm-Id"] || null,
+      ehmId: mpaIdAttrs["@_ehm-Id"] || null,
+      emaId: mpaIdAttrs["@_ema-Id"] || null,
     };
   });
 
@@ -214,6 +219,22 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
       { designations: designationData }
     );
   }
+
+  // For substance-description-lx, create SubstanceDescription nodes (mpaId + Swedish name)
+  if (lexiconName === "substance-description-lx") {
+    const substanceDescriptions = termData
+      .filter((t) => t.code)
+      .map((t) => ({ mpaId: t.code, name: t.nameSv || "" }));
+    if (substanceDescriptions.length > 0) {
+      await session.run(
+        `UNWIND $items AS item
+         MERGE (sd:SubstanceDescription {mpaId: item.mpaId})
+         SET sd.name = item.name,
+             sd.updatedAt = datetime()`,
+        { items: substanceDescriptions }
+      );
+    }
+  }
 }
 
 /**
@@ -224,7 +245,10 @@ async function mergeTermsBatch(session: any, lexiconName: string, terms: CommonT
 export async function deleteAllLexicons(): Promise<void> {
   const session = await getSession();
   try {
-    logger.log('Deleting all lexicons (CodeSystem/Concept/Designation)...');
+    logger.log('Deleting all lexicons (CodeSystem/Concept/Designation/SubstanceDescription)...');
+
+    // Delete SubstanceDescription nodes (created from substance-description-lx)
+    await session.run("MATCH (sd:SubstanceDescription) DETACH DELETE sd");
     
     // Delete lexicon-based CodeSystems and their concepts/designations
     // We can identify them by the use codes in designations

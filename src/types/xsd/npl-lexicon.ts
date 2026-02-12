@@ -17,12 +17,12 @@ export interface MpaId {
 }
 
 export interface TermName {
-  '@_xml:lang': 'sv' | 'en';
+  '@_lang': 'sv' | 'en';
   '@_v': string; // 1-500 chars
 }
 
 export interface ShortName {
-  '@_xml:lang': 'sv' | 'en';
+  '@_lang': 'sv' | 'en';
   '@_v': string; // 1-500 chars
 }
 

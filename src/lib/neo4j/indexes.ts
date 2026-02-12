@@ -39,6 +39,13 @@ export async function createCodeSystemIndexes(): Promise<void> {
        ON (d.value, d.language, d.use)`
     );
     
+    // Index for SubstanceDescription (created from substance-description-lx lexicon)
+    await session.run(
+      `CREATE INDEX substance_description_mpaid IF NOT EXISTS
+       FOR (sd:SubstanceDescription)
+       ON (sd.mpaId)`
+    );
+    
     logger.log('CodeSystem indexes created successfully');
   } finally {
     await session.close();

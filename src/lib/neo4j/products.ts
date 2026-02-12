@@ -104,6 +104,24 @@ async function mergeProductsBatch(session: any, products: MedProd[]): Promise<vo
     );
   }
 
+  // Link products to SubstanceDescription when product has substance-description-lx
+  const substanceDescriptionData: Array<{ nplid: string; mpaId: string }> = [];
+  for (const product of products) {
+    const mpaId = product["substance-description-lx"]?.["@_v"];
+    if (mpaId) {
+      substanceDescriptionData.push({ nplid: product.nplid, mpaId });
+    }
+  }
+  if (substanceDescriptionData.length > 0) {
+    await session.run(
+      `UNWIND $items AS item
+       MATCH (product:Product {nplid: item.nplid})
+       MATCH (sd:SubstanceDescription {mpaId: item.mpaId})
+       MERGE (product)-[:HAS_SUBSTANCE_DESCRIPTION]->(sd)`,
+      { items: substanceDescriptionData }
+    );
+  }
+
   // Create pharmaceutical products, ingredients, and substance relationships
   const ingredientData: Array<{
     nplid: string;
