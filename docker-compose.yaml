@@ -1,3 +1,4 @@
+name: medical-product-explorer
 services:
   neo4j:
     image: neo4j:5-community
