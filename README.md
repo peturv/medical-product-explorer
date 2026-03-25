@@ -201,3 +201,27 @@ Use the QueryDebugger component on the main page to execute Cypher queries and v
 - **Neo4j** - Graph database
 - **FHIR R5** - Healthcare data standards
 - **@smile-cdr/fhirts** - FHIR R5 TypeScript library
+
+## Data Usage
+
+This project does not include or redistribute pharmaceutical data.
+
+Instead, the application downloads data directly from official sources
+provided by Läkemedelsverket (Swedish Medical Products Agency).
+
+### Source data terms
+
+For details on data usage permissions, see:
+
+- [NSL – Substance register](https://www.lakemedelsverket.se/sv/e-tjanster-och-hjalpmedel/substans-och-produktregister/nsl#hmainbody3)
+- [NPL – Product register](https://www.lakemedelsverket.se/sv/e-tjanster-och-hjalpmedel/substans-och-produktregister/npl#hmainbody5)
+
+### Important
+
+Use of this data may be subject to external licensing terms, including:
+
+- SNOMED CT licensing conditions
+- Geographic restrictions (e.g. certain datasets are limited to use within Sweden)
+
+By using this application to download and process data, you are responsible
+for ensuring that your usage complies with all applicable terms and regulations.
