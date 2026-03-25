@@ -5,12 +5,8 @@
  * WARNING: This will delete ALL Substance, RecommendedName, SubstanceName, and SubstanceCode nodes!
  */
 
-// Load environment variables from .env.local
-import { config } from 'dotenv';
-import { resolve } from 'path';
-
-// Load .env.local file
-config({ path: resolve(process.cwd(), '.env.local') });
+import { initEnv } from '@/lib/dotenv-init';
+initEnv();
 
 import { deleteAllSubstances } from '@/lib/neo4j/substances';
 import { closeDriver } from '@/lib/neo4j';

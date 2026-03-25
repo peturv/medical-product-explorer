@@ -2,13 +2,8 @@
  * Script to import both SEnsl_other.xml and SEnsl_ssi.xml into Neo4j
  * Run with: yarn import:substances
  */
-
-// Load environment variables from .env.local
-import { config } from 'dotenv';
-import { resolve } from 'path';
-
-// Load .env.local file
-config({ path: resolve(process.cwd(), '.env.local') });
+import { initEnv } from '@/lib/dotenv-init';
+initEnv();
 
 import { readSEnslOtherFromDataSources } from '@/lib/xml-parser/substances';
 import { readSEnslSsiFromDataSources } from '@/lib/xml-parser/ssi';

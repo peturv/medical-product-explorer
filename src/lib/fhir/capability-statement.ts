@@ -13,7 +13,7 @@ export function generateCapabilityStatement(baseUrl: string): fhirR5.CapabilityS
     id: "capability-statement",
     status: "active",
     kind: "instance",
-    date: new Date().toISOString(),
+    date: new Date(),
     publisher: "Medical Substances Graph API",
     description: "FHIR R5 API for medical substances and products stored in Neo4j graph database",
     software: {

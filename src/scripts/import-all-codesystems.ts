@@ -3,10 +3,8 @@
  * Run with: yarn import:codesystems
  */
 
-// Load environment variables from .env.local
-import { config } from 'dotenv';
-import { resolve } from 'path';
-config({ path: resolve(process.cwd(), '.env.local') });
+import { initEnv } from '@/lib/dotenv-init';
+initEnv();
 
 import { readdirSync } from 'fs';
 import { join } from 'path';

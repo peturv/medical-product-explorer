@@ -20,7 +20,9 @@ export async function POST(request: NextRequest) {
       // Transform Neo4j result to JSON-serializable format
       const records = result.records.map((record) => {
         const recordObj: Record<string, any> = {}
-        record.keys.forEach((key) => {
+        record.keys.forEach((rawKey) => {
+          
+          const key = rawKey.toString()
           const value = record.get(key)
           // Convert Neo4j types to plain JavaScript
           if (value && typeof value === "object") {

@@ -1,6 +1,5 @@
-import { config } from 'dotenv';
-import { resolve } from 'path';
-config({ path: resolve(process.cwd(), '.env.local') });
+import { initEnv } from '@/lib/dotenv-init';
+initEnv();
 
 import { deleteAllProducts } from '@/lib/neo4j/products';
 import { closeDriver } from '@/lib/neo4j';

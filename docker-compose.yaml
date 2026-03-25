@@ -7,7 +7,7 @@ services:
       - "7474:7474"  # HTTP
       - "7687:7687"  # Bolt
     environment:
-      - NEO4J_AUTH=neo4j/YMEpoQT@jTKGiY.BwDdeRuT.CCMadN**o6y!THzV*Pahb8*q_DrdZuwuz7nyLpg6
+      - NEO4J_AUTH=neo4j/a_more_secure_password_should_be_used
       - NEO4J_PLUGINS=["apoc"]
       - NEO4J_dbms_memory_heap_initial__size=512m
       - NEO4J_dbms_memory_heap_max__size=2G
@@ -19,7 +19,7 @@ services:
       - neo4j_plugins:/plugins
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "YMEpoQT@jTKGiY.BwDdeRuT.CCMadN**o6y!THzV*Pahb8*q_DrdZuwuz7nyLpg6", "RETURN 1"]
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "a_more_secure_password_should_be_used", "RETURN 1"]
       interval: 10s
       timeout: 5s
       retries: 5
