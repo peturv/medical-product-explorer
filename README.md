@@ -2,6 +2,33 @@
 
 A Next.js application for importing and visualizing medical substances and products in a Neo4j graph database.
 
+## Quickstart
+Prepares the project, starts up a neo4j instance and populates with current data:
+
+```bash
+cp .env-example .env.local && echo 'CONCURRENCY_LIMIT=20' >> .env.local
+yarn install
+docker compose up -d
+yarn download
+yarn import
+```
+
+The product files can take 10-20 seconds to read and 30-60 seconds to process/merge. If the merging is taking too long (each batch should take around a second or less) try decreasing the CONCURRENCY_LIMIT in .env.local 
+
+After this, go to http://localhost:7474 and log in with:
+* username `neo4j`
+* password `a_more_secure_password_should_be_used`
+
+## Teardown
+
+To tear down the docker instance (deleting all files).
+```bash
+docker compose down --volumes
+rm -rf ./data_sources # Assuming you are using the default data source folder.
+```
+
+You can append the flag `--rmi all` to the docker compose down command to also remove the docker images from the local registry.
+
 ## Features
 
 - Import medical code systems, lexicons, substances, and products into Neo4j

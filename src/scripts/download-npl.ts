@@ -136,29 +136,23 @@ function parseLatestTotalFile(listingHtml: string): TotalFile | null {
 
 async function resolveDownloadTarget() {
   const baseListingUrl = `${DOWNLOAD_BASE_URL}/`
-  logger.log(`Fetching NPL base directory listing: ${baseListingUrl}\n`)
   const baseListingHtml = await fetchDirectoryListing(baseListingUrl)
 
   const versionDirs = parseVersionDirs(baseListingHtml)
-  logger.log(`Parsed ${versionDirs.length} version directories from base listing\n`)
   if (versionDirs.length === 0) {
     const snippet = baseListingHtml.slice(0, 500).replace(/\s+/g, " ")
     throw new Error(`No version directories found at ${baseListingUrl}. Snippet: ${snippet}`)
   }
 
   const highestVersion = getHighestVersion(versionDirs)
-  logger.log(`Resolved DOWNLOAD_VERSION: ${highestVersion.version}\n`)
 
   const versionListingUrl = `${DOWNLOAD_BASE_URL}/${highestVersion.version}/`
-  logger.log(`Fetching NPL version directory listing: ${versionListingUrl}\n`)
   const versionListingHtml = await fetchDirectoryListing(versionListingUrl)
 
   const latestTotalFile = parseLatestTotalFile(versionListingHtml)
   if (!latestTotalFile) {
     throw new Error(`No *_Total_NPL.zip files found at ${versionListingUrl}`)
   }
-
-  logger.log(`Resolved DOWNLOAD_FILENAME: ${latestTotalFile.filename}\n`)
   return { downloadVersion: highestVersion.version, downloadFilename: latestTotalFile.filename }
 }
 
@@ -166,7 +160,7 @@ async function main() {
   const startTime = Date.now()
   
   try {
-    logger.log("Starting NPL data download...\n")
+    logger.log("⬇️ Starting NPL data download...\n")
     
     // Ensure data_sources directory exists
     await mkdir(DATA_SOURCES_DIR, { recursive: true })
@@ -174,7 +168,7 @@ async function main() {
     const { downloadVersion, downloadFilename } = await resolveDownloadTarget()
     const downloadUrl = `${DOWNLOAD_BASE_URL}/${downloadVersion}/${downloadFilename}`
     const zipFilePath = join(DATA_SOURCES_DIR, `${folderNames.npl}-${downloadVersion}-${downloadFilename}`)
-    logger.log(`Downloading: ${downloadUrl}\n`)
+    logger.log(`Found NPL file to download: ${downloadUrl}\n`)
     
     // Download the zip file
     await downloadFile(downloadUrl, zipFilePath)
@@ -190,15 +184,13 @@ async function main() {
 
     // Extract the zip file
     await extractZip(zipFilePath, TARGET_DIR)
-    logger.log("")
     
     // Clean up zip file
     await rm(zipFilePath)
-    logger.log(`Removed temporary zip file: ${zipFilePath}\n`)
     
     const duration = ((Date.now() - startTime) / 1000).toFixed(2)
-    logger.log(`✅ Download and extraction completed in ${duration}s`)
-    logger.log(`Data available at: ${TARGET_DIR}`)
+    logger.log(`\n✅ Download and extraction completed in ${duration}s`)
+    logger.log(`📁 Data available at: ${TARGET_DIR}`)
     
   } catch (error) {
     logger.error("Error downloading NPL data:", error)

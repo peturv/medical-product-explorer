@@ -19,14 +19,13 @@ async function main() {
   const startTime = Date.now()
   
   try {
-    logger.log("Starting NSL data download...\n")
+    logger.log("⬇️ Starting NSL data download...\n")
     
     // Ensure data_sources directory exists
     await mkdir(DATA_SOURCES_DIR, { recursive: true })
     
     // Download the zip file
     await downloadFile(DOWNLOAD_URL, ZIP_FILE_PATH)
-    logger.log("")
     
     // Remove existing target directory if it exists
     try {
@@ -38,15 +37,13 @@ async function main() {
 
     // Extract the zip file
     await extractZip(ZIP_FILE_PATH, TARGET_DIR)
-    logger.log("")
     
     // Clean up zip file
     await rm(ZIP_FILE_PATH)
-    logger.log(`Removed temporary zip file: ${ZIP_FILE_PATH}\n`)
     
     const duration = ((Date.now() - startTime) / 1000).toFixed(2)
-    logger.log(`✅ Download and extraction completed in ${duration}s`)
-    logger.log(`Data available at: ${TARGET_DIR}`)
+    logger.log(`\n✅ Download and extraction completed in ${duration}s`)
+    logger.log(`📁 Data available at: ${TARGET_DIR}`)
     
   } catch (error) {
     logger.error("Error downloading NSL data:", error)

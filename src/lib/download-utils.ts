@@ -74,7 +74,6 @@ export async function extractZip(zipPath: string, extractTo: string): Promise<vo
   try {
     const zip = new AdmZip(zipPath)
     zip.extractAllTo(extractTo, true) // true = overwrite existing files
-    logger.log("Extraction completed")
   } catch (error) {
     throw new Error(`Failed to extract zip: ${error instanceof Error ? error.message : String(error)}`)
   }
